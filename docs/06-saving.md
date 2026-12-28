@@ -2,18 +2,19 @@
 
 Training takes time, so save a machine and load it later. You load into a machine you made, with `machine.load(...)`; `load(...)` on its own makes the machine and loads it in one line. A plain name such as `"mine"` saves into a folder called `saved` where you are. A path ending in `.json` saves exactly there.
 
+## The short way
+
 ```python
-import tempfile
 from machine import *
-folder = tempfile.mkdtemp()
 machine = Machine()
-machine.train("the cat sat. " * 5, rounds=20, show=False)
-path = machine.save(folder + "/mine.json")
+machine.train("the cat sat. the dog ran.", rounds=5, show=False)
+machine.save("mine")              # → PosixPath('saved/mine.json')
 again = Machine()
-again.load(folder + "/mine.json")
-# → <average machine: lookback=4, numbers_per_card=2, cards_per_letter=1, step=0.5 | 16 numbers | trained>
-again.guess("the ") == machine.guess("the ")    # → True
+again.load("mine")
+# → <average machine: lookback=4, numbers_per_card=2, cards_per_letter=1, step=0.5 | 26 numbers | trained>
 ```
+
+It goes in a folder called `saved`, next to where you run your program.
 
 ## Ready-made machines
 
@@ -40,3 +41,18 @@ A saved machine only knows the letters and the text it was trained on. Training 
 We saved a machine, loaded it again, and listed the ready-made ones.
 
 Next: [inside one guess](07-inside.md).
+
+## A path of your own
+
+```python
+import tempfile
+from machine import *
+folder = tempfile.mkdtemp()
+machine = Machine()
+machine.train("the cat sat. " * 5, rounds=20, show=False)
+path = machine.save(folder + "/mine.json")
+again = Machine()
+again.load(folder + "/mine.json")
+# → <average machine: lookback=4, numbers_per_card=2, cards_per_letter=1, step=0.5 | 16 numbers | trained>
+again.guess("the ") == machine.guess("the ")    # → True
+```

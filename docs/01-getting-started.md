@@ -2,6 +2,15 @@
 
 A **machine** here is a small program that reads text and learns to guess the next letter. In this page you load one that has already learned, ask it for a letter, and then train your own.
 
+## Where your own file goes
+
+Put your program in the library's folder, next to `try_me`, and run it from there.
+
+```text
+Python       python3 my_program.py     (or install the library once: pip install .   in its folder)
+TypeScript   bun my_program.ts
+```
+
 ## One line at the top
 
 ```text
