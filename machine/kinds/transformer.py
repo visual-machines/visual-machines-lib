@@ -14,10 +14,10 @@ class Brain(attention.Brain):
     It works like the attention machine, so every method of that one is here too.
 
     Example:
-        >>> from machine import Machine, COURSE_LETTERS, Kinds
-        >>> m = Machine(Kinds.TRANSFORMER, letters=COURSE_LETTERS)
-        >>> len(m.brain.stack), m.brain.size()
-        (2, 6688)
+        ```python
+        m = Machine(Kinds.TRANSFORMER, letters=COURSE_LETTERS)
+        len(m.brain.stack), m.brain.size()    # → (2, 6688)
+        ```
     """
     DEFAULTS = dict(attention.Brain.DEFAULTS, blocks=2)
     NAME = "transformer"
@@ -30,10 +30,10 @@ class Brain(attention.Brain):
             D: how many numbers per card
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.TRANSFORMER, blocks=3, letters="abc")
-            >>> len(m.brain.stack)
-            3
+            ```python
+            m = Machine(Kinds.TRANSFORMER, blocks=3, letters="abc")
+            len(m.brain.stack)                # → 3
+            ```
         """
         self.stack = [Block(r, D, True, True, self.m.heads) for _ in range(self.m.blocks)]
         self.last = (Table([[1.0] * D]), Table([[0.0] * D]))        # one more normalise, at the end
@@ -50,11 +50,11 @@ class Brain(attention.Brain):
             the new lists, and a function that sends blame back
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.TRANSFORMER, numbers_per_card=4, heads=2, letters="abc")
-            >>> out, back = m.brain.run([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]])
-            >>> len(out), len(out[0]), len(back.shares)
-            (2, 4, 2)
+            ```python
+            m = Machine(Kinds.TRANSFORMER, numbers_per_card=4, heads=2, letters="abc")
+            out, back = m.brain.run([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]])
+            len(out), len(out[0]), len(back.shares)    # → (2, 4, 2)
+            ```
         """
         backs = []
         for block in self.stack:
@@ -79,10 +79,10 @@ class Brain(attention.Brain):
             block, then head, then letter, then the shares
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.TRANSFORMER, numbers_per_card=4, heads=2, letters="abc")
-            >>> _, _, back = m.brain.forward([0, 1])
-            >>> len(m.brain.look_shares(back))
-            2
+            ```python
+            m = Machine(Kinds.TRANSFORMER, numbers_per_card=4, heads=2, letters="abc")
+            _, _, back = m.brain.forward([0, 1])
+            len(m.brain.look_shares(back))    # → 2
+            ```
         """
         return back.shares                  # one list for every block

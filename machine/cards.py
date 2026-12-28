@@ -21,13 +21,14 @@ def make_cards(r: random.Random, how_many: int, numbers_per_card: int) -> Grid:
         a list of cards
 
     Example:
-        >>> import random
-        >>> from machine.cards import make_cards
-        >>> cards = make_cards(random.Random(42), 3, 2)
-        >>> len(cards), len(cards[0])
-        (3, 2)
-        >>> [[round(x, 3) for x in card] for card in cards]
-        [[0.279, -0.95], [-0.45, -0.554], [0.473, 0.353]]
+        ```python
+        import random
+        from machine.cards import make_cards
+        cards = make_cards(random.Random(42), 3, 2)
+        len(cards), len(cards[0])         # → (3, 2)
+        [[round(x, 3) for x in card] for card in cards]
+        # → [[0.279, -0.95], [-0.45, -0.554], [0.473, 0.353]]
+        ```
     """
     return [[r.uniform(-1, 1) for _ in range(numbers_per_card)] for _ in range(how_many)]
 
@@ -43,14 +44,14 @@ def pick_up_cards(cards: Grid, ids: Sequence[int]) -> Grid:
         the picked cards
 
     Example:
-        >>> from machine.cards import pick_up_cards
-        >>> letters = ["a", "b", "c"]
-        >>> cards = [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]]
-        >>> ids = [letters.index(ch) for ch in "cab"]
-        >>> ids
-        [2, 0, 1]
-        >>> pick_up_cards(cards, ids)
-        [[0.5, 0.6], [0.1, 0.2], [0.3, 0.4]]
+        ```python
+        from machine.cards import pick_up_cards
+        letters = ["a", "b", "c"]
+        cards = [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]]
+        ids = [letters.index(ch) for ch in "cab"]
+        ids                               # → [2, 0, 1]
+        pick_up_cards(cards, ids)         # → [[0.5, 0.6], [0.1, 0.2], [0.3, 0.4]]
+        ```
     """
     return [cards[i] for i in ids]
 
@@ -67,16 +68,15 @@ def new_card_random(seed: int, how_many_letters: int) -> random.Random:
         a random.Random
 
     Example:
-        >>> from machine.cards import new_card_random, make_cards
-        >>> r = new_card_random(42, 24)
-        >>> [round(x, 3) for x in make_cards(r, 1, 2)[0]]
-        [-0.55, -0.907]
-        >>> again = new_card_random(42, 24)
-        >>> [round(x, 3) for x in make_cards(again, 1, 2)[0]]
-        [-0.55, -0.907]
-        >>> one_more = new_card_random(42, 25)
-        >>> [round(x, 3) for x in make_cards(one_more, 1, 2)[0]]
-        [0.805, 0.008]
+        ```python
+        from machine.cards import new_card_random, make_cards
+        r = new_card_random(42, 24)
+        [round(x, 3) for x in make_cards(r, 1, 2)[0]]    # → [-0.55, -0.907]
+        again = new_card_random(42, 24)
+        [round(x, 3) for x in make_cards(again, 1, 2)[0]]    # → [-0.55, -0.907]
+        one_more = new_card_random(42, 25)
+        [round(x, 3) for x in make_cards(one_more, 1, 2)[0]]    # → [0.805, 0.008]
+        ```
     """
     return random.Random((seed * 1009 + how_many_letters) % 2 ** 32)
 
@@ -92,9 +92,10 @@ def score_all(cards: Grid, pool: Vector) -> Vector:
         one score for each card
 
     Example:
-        >>> from machine.cards import score_all
-        >>> cards = [[1.0, 0.0], [0.0, 1.0], [-1.0, -1.0]]
-        >>> score_all(cards, [2.0, 0.5])
-        [2.0, 0.5, -2.5]
+        ```python
+        from machine.cards import score_all
+        cards = [[1.0, 0.0], [0.0, 1.0], [-1.0, -1.0]]
+        score_all(cards, [2.0, 0.5])      # → [2.0, 0.5, -2.5]
+        ```
     """
     return [sum(map(float.__mul__, card, pool)) for card in cards]

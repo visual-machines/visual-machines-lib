@@ -20,10 +20,10 @@ class CardBrain:
     You reach it as machine.brain.
 
     Example:
-        >>> from machine import Machine, COURSE_LETTERS, Kinds
-        >>> m = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
-        >>> len(m.brain.cards), len(m.brain.cards[0])
-        (24, 2)
+        ```python
+        m = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
+        len(m.brain.cards), len(m.brain.cards[0])    # → (24, 2)
+        ```
     """
     TRAIN_WORD = "rounds"
 
@@ -34,13 +34,12 @@ class CardBrain:
             m: the Machine they belong to
 
         Example:
-            >>> from machine import Machine, COURSE_LETTERS, Kinds
-            >>> one = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
-            >>> one.brain.answers is one.brain.cards
-            True
-            >>> two = Machine(Kinds.AVERAGE, cards_per_letter=2, letters=COURSE_LETTERS)
-            >>> two.brain.answers is two.brain.cards
-            False
+            ```python
+            one = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
+            one.brain.answers is one.brain.cards    # → True
+            two = Machine(Kinds.AVERAGE, cards_per_letter=2, letters=COURSE_LETTERS)
+            two.brain.answers is two.brain.cards    # → False
+            ```
         """
         self.m = m
         self.rounds_done = 0
@@ -59,13 +58,12 @@ class CardBrain:
             True after at least one round
 
         Example:
-            >>> from machine import Machine
-            >>> m = Machine()
-            >>> m.train("the cat sat.", rounds=1, show=False)
-            >>> m.brain.trained()
-            True
-            >>> Machine().brain.trained()
-            False
+            ```python
+            m = Machine()
+            m.train("the cat sat.", rounds=1, show=False)
+            m.brain.trained()                 # → True
+            Machine().brain.trained()         # → False
+            ```
         """
         return self.rounds_done > 0
 
@@ -76,11 +74,11 @@ class CardBrain:
             new: a list of letters that have no card
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.AVERAGE, letters="ab")
-            >>> m.brain.add_letters(["c"])
-            >>> "".join(m.letters), len(m.brain.cards)
-            ('abc', 3)
+            ```python
+            m = Machine(Kinds.AVERAGE, letters="ab")
+            m.brain.add_letters(["c"])
+            "".join(m.letters), len(m.brain.cards)    # → ('abc', 3)
+            ```
         """
         one = self.answers is self.cards
         r = new_card_random(self.m.seed, len(self.m.letters))
@@ -100,12 +98,11 @@ class CardBrain:
             a number for each letter the machine reads
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.AVERAGE, letters="abcdefgh")
-            >>> m.brain.ids("cab")
-            [2, 0, 1]
-            >>> m.brain.ids("hhhhcab")
-            [7, 2, 0, 1]
+            ```python
+            m = Machine(Kinds.AVERAGE, letters="abcdefgh")
+            m.brain.ids("cab")                # → [2, 0, 1]
+            m.brain.ids("hhhhcab")            # → [7, 2, 0, 1]
+            ```
         """
         return [self.m.letters.index(ch) for ch in self.fit(clue)]
 
@@ -119,10 +116,10 @@ class CardBrain:
             the pool
 
         Example:
-            >>> from machine import Machine, COURSE_LETTERS, Kinds
-            >>> m = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
-            >>> [round(x, 3) for x in m.brain.pool("the ")]
-            [0.272, -0.494]
+            ```python
+            m = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
+            [round(x, 3) for x in m.brain.pool("the ")]    # → [0.272, -0.494]
+            ```
         """
         return self.make_pool([self.cards[i] for i in self.ids(clue)])
 
@@ -136,11 +133,11 @@ class CardBrain:
             one score for each letter
 
         Example:
-            >>> from machine import Machine
-            >>> m = Machine.load("sankofa-8")
-            >>> scores = m.brain.scores("the ")
-            >>> len(scores), round(max(scores), 3)
-            (24, 7.447)
+            ```python
+            m = Machine.load("sankofa-8")
+            scores = m.brain.scores("the ")
+            len(scores), round(max(scores), 3)    # → (24, 7.447)
+            ```
         """
         return score_all(self.answers, self.pool(clue))
 
@@ -154,11 +151,11 @@ class CardBrain:
             one share for each letter
 
         Example:
-            >>> from machine import Machine
-            >>> m = Machine.load("sankofa-8")
-            >>> shares = m.brain.shares("the ")
-            >>> round(max(shares), 3), round(sum(shares), 3)
-            (0.293, 1.0)
+            ```python
+            m = Machine.load("sankofa-8")
+            shares = m.brain.shares("the ")
+            round(max(shares), 3), round(sum(shares), 3)    # → (0.293, 1.0)
+            ```
         """
         return turn_into_shares(self.scores(clue))
 
@@ -172,9 +169,9 @@ class CardBrain:
             one letter
 
         Example:
-            >>> from machine import Machine
-            >>> Machine.load("sankofa-8").brain.guess("the ")
-            'c'
+            ```python
+            Machine.load("sankofa-8").brain.guess("the ")    # → 'c'
+            ```
         """
         return self.m.letters[biggest(self.shares(clue))]
 
@@ -189,10 +186,10 @@ class CardBrain:
             a list of (card places, counts of answers)
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.AVERAGE, lookback=2, letters="abc")
-            >>> m.brain.groups([("ab", "c"), ("ba", "c"), ("ab", "a")])
-            [((0, 1), Counter({2: 2, 0: 1}))]
+            ```python
+            m = Machine(Kinds.AVERAGE, lookback=2, letters="abc")
+            m.brain.groups([("ab", "c"), ("ba", "c"), ("ab", "a")])    # → [((0, 1), Counter({2: 2, 0: 1}))]
+            ```
         """
         groups = {}
         for clue, answer in questions:
@@ -210,12 +207,12 @@ class CardBrain:
             blame for the clue cards, blame for the answer cards, total loss, number right
 
         Example:
-            >>> from machine import Machine, COURSE_LETTERS
-            >>> m = Machine(letters=COURSE_LETTERS)
-            >>> questions = m.generate_questions("the cat sat.")
-            >>> clue_pile, answer_pile, loss, right = m.brain.find_blame(m.brain.groups(questions))
-            >>> round(loss / len(questions), 3), right
-            (3.149, 0)
+            ```python
+            m = Machine(letters=COURSE_LETTERS)
+            questions = m.generate_questions("the cat sat.")
+            clue_pile, answer_pile, loss, right = m.brain.find_blame(m.brain.groups(questions))
+            round(loss / len(questions), 3), right    # → (3.149, 0)
+            ```
         """
         return add_up_blame(self, self.cards, self.answers, groups)
 
@@ -228,14 +225,14 @@ class CardBrain:
             count: how many questions the blame was added over
 
         Example:
-            >>> from machine import Machine, COURSE_LETTERS
-            >>> m = Machine(letters=COURSE_LETTERS)
-            >>> groups = m.brain.groups([("the ", "c")])
-            >>> clue_pile, answer_pile, before, _ = m.brain.find_blame(groups)
-            >>> m.brain.change(clue_pile, answer_pile, 1)
-            >>> after = m.brain.find_blame(groups)[2]
-            >>> round(before, 3), round(after, 3)
-            (2.926, 2.732)
+            ```python
+            m = Machine(letters=COURSE_LETTERS)
+            groups = m.brain.groups([("the ", "c")])
+            clue_pile, answer_pile, before, _ = m.brain.find_blame(groups)
+            m.brain.change(clue_pile, answer_pile, 1)
+            after = m.brain.find_blame(groups)[2]
+            round(before, 3), round(after, 3)    # → (2.926, 2.732)
+            ```
         """
         one = self.answers is self.cards
         change_cards(self.cards, clue_pile, self.m.step, count)
@@ -251,13 +248,14 @@ class CardBrain:
             say: called each round with (round, rounds, loss)
 
         Example:
-            >>> from machine import Machine, COURSE_LETTERS
-            >>> m = Machine(letters=COURSE_LETTERS)
-            >>> questions = m.generate_questions("the cat sat.")
-            >>> m.brain.train(questions, 3, lambda r, rounds, loss: print(r, "of", rounds, round(loss, 3)))
-            1 of 3 3.149
-            2 of 3 3.118
-            3 of 3 3.083
+            ```python
+            m = Machine(letters=COURSE_LETTERS)
+            questions = m.generate_questions("the cat sat.")
+            m.brain.train(questions, 3, lambda r, rounds, loss: print(r, "of", rounds, round(loss, 3)))
+            # → 1 of 3 3.149
+            # → 2 of 3 3.118
+            # → 3 of 3 3.083
+            ```
         """
         groups = self.groups(questions)
         for r in range(1, rounds + 1):
@@ -273,11 +271,10 @@ class CardBrain:
             a count
 
         Example:
-            >>> from machine import Machine, COURSE_LETTERS, Kinds
-            >>> Machine(Kinds.AVERAGE, letters=COURSE_LETTERS).brain.size()
-            48
-            >>> Machine(Kinds.JOINED, letters=COURSE_LETTERS).brain.size()
-            960
+            ```python
+            Machine(Kinds.AVERAGE, letters=COURSE_LETTERS).brain.size()    # → 48
+            Machine(Kinds.JOINED, letters=COURSE_LETTERS).brain.size()    # → 960
+            ```
         """
         tables = [self.cards] + ([] if self.answers is self.cards else [self.answers])
         return sum(len(card) for table in tables for card in table)
@@ -289,15 +286,16 @@ class CardBrain:
             clue: some letters
 
         Example:
-            >>> from machine import Machine, COURSE_LETTERS
-            >>> m = Machine(letters=COURSE_LETTERS)
-            >>> m.brain.explain("the ")
-            clue: 'the '
-              card of 't': [-0.450, -0.554]
-              card of 'h': [0.473, 0.353]
-              card of 'e': [0.784, -0.826]
-              card of ' ': [0.279, -0.950]
-            pool (the average of the cards): [0.272, -0.494]
+            ```python
+            m = Machine(letters=COURSE_LETTERS)
+            m.brain.explain("the ")
+            # → clue: 'the '
+            # →   card of 't': [-0.450, -0.554]
+            # →   card of 'h': [0.473, 0.353]
+            # →   card of 'e': [0.784, -0.826]
+            # →   card of ' ': [0.279, -0.950]
+            # → pool (the average of the cards): [0.272, -0.494]
+            ```
         """
         used = self.fit(clue)
         numbers = lambda xs: "[" + ", ".join("%.3f" % x for x in xs) + "]"
@@ -313,13 +311,12 @@ class CardBrain:
             a dictionary
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.AVERAGE, letters="ab")
-            >>> data = m.brain.state()
-            >>> sorted(data)
-            ['answer', 'clue', 'context', 'pooling', 'rounds', 'step']
-            >>> data["pooling"], data["rounds"]
-            ('average', 0)
+            ```python
+            m = Machine(Kinds.AVERAGE, letters="ab")
+            data = m.brain.state()
+            sorted(data)                      # → ['answer', 'clue', 'context', 'pooling', 'rounds', 'step']
+            data["pooling"], data["rounds"]    # → ('average', 0)
+            ```
         """
         return {"context": self.m.lookback, "pooling": self.POOLING, "step": self.m.step,
                 "clue": self.cards, "answer": None if self.answers is self.cards else self.answers,
@@ -332,14 +329,13 @@ class CardBrain:
             data: what state() gave
 
         Example:
-            >>> from machine import Machine
-            >>> first = Machine(letters="abc", seed=1)
-            >>> second = Machine(letters="abc", seed=2)
-            >>> second.brain.cards == first.brain.cards
-            False
-            >>> second.brain.restore(first.brain.state())
-            >>> second.brain.cards == first.brain.cards
-            True
+            ```python
+            first = Machine(letters="abc", seed=1)
+            second = Machine(letters="abc", seed=2)
+            second.brain.cards == first.brain.cards    # → False
+            second.brain.restore(first.brain.state())
+            second.brain.cards == first.brain.cards    # → True
+            ```
         """
         self.cards = [list(map(float, row)) for row in data["clue"]]
         self.answers = self.cards if data["answer"] is None else [list(map(float, row)) for row in data["answer"]]

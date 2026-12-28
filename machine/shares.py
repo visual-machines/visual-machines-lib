@@ -16,14 +16,13 @@ def turn_into_shares(scores: Sequence[float]) -> Vector:
         one share for each score
 
     Example:
-        >>> from machine.shares import turn_into_shares
-        >>> shares = turn_into_shares([2.0, 1.0, 0.0])
-        >>> [round(s, 3) for s in shares]
-        [0.665, 0.245, 0.09]
-        >>> round(sum(shares), 6)
-        1.0
-        >>> turn_into_shares([5.0, 5.0])
-        [0.5, 0.5]
+        ```python
+        from machine.shares import turn_into_shares
+        shares = turn_into_shares([2.0, 1.0, 0.0])
+        [round(s, 3) for s in shares]     # → [0.665, 0.245, 0.09]
+        round(sum(shares), 6)             # → 1.0
+        turn_into_shares([5.0, 5.0])      # → [0.5, 0.5]
+        ```
     """
     e = [math.exp(s) for s in scores]
     total = sum(e)
@@ -39,10 +38,10 @@ def biggest(values: Sequence[float]) -> int:
         a place, counting from 0
 
     Example:
-        >>> from machine.shares import biggest
-        >>> biggest([0.2, 0.7, 0.1])
-        1
-        >>> biggest([3, 9, 9])
-        1
+        ```python
+        from machine.shares import biggest
+        biggest([0.2, 0.7, 0.1])          # → 1
+        biggest([3, 9, 9])                # → 1
+        ```
     """
     return values.index(max(values))

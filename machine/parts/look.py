@@ -21,16 +21,16 @@ def look(x: Grid, grids: Sequence[Table], heads: int = 4) -> Tuple[Grid, LookBac
         the new lists, and a function that sends blame back; its .shares says who looked where
 
     Example:
-        >>> import random
-        >>> from machine.parts.look import look
-        >>> from machine.parts.table import random_table
-        >>> r = random.Random(1)
-        >>> grids = [random_table(r, 4, 4, 0.3) for _ in range(3)]
-        >>> out, back = look([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]], grids, heads=2)
-        >>> len(out), len(out[0])
-        (2, 4)
-        >>> [[round(s, 2) for s in row] for row in back.shares[0]]
-        [[1.0], [0.5, 0.5]]
+        ```python
+        import random
+        from machine.parts.look import look
+        from machine.parts.table import random_table
+        r = random.Random(1)
+        grids = [random_table(r, 4, 4, 0.3) for _ in range(3)]
+        out, back = look([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]], grids, heads=2)
+        len(out), len(out[0])             # → (2, 4)
+        [[round(s, 2) for s in row] for row in back.shares[0]]    # → [[1.0], [0.5, 0.5]]
+        ```
     """
     (ask, back_ask), (label, back_label), (content, back_content) = [grid_times(x, g) for g in grids]
     D = len(x[0])

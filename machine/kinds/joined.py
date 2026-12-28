@@ -10,10 +10,10 @@ class Brain(CardBrain):
     """The joined machine: the clue's cards are placed end to end, so their order counts.
 
     Example:
-        >>> from machine import Machine, COURSE_LETTERS, Kinds
-        >>> m = Machine(Kinds.JOINED, letters=COURSE_LETTERS)
-        >>> m.brain.pool("eht ") == m.brain.pool("the ")
-        False
+        ```python
+        m = Machine(Kinds.JOINED, letters=COURSE_LETTERS)
+        m.brain.pool("eht ") == m.brain.pool("the ")    # → False
+        ```
     """
     DEFAULTS = {"lookback": 4, "numbers_per_card": 8, "cards_per_letter": 2, "seed": 42}
     POOLING, POOLED = "join", "the cards joined in order"
@@ -25,9 +25,9 @@ class Brain(CardBrain):
             a count
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> Machine(Kinds.JOINED, lookback=4, numbers_per_card=8, letters="ab").brain.width()
-            32
+            ```python
+            Machine(Kinds.JOINED, lookback=4, numbers_per_card=8, letters="ab").brain.width()    # → 32
+            ```
         """
         return self.m.numbers_per_card * self.m.lookback
 
@@ -41,12 +41,11 @@ class Brain(CardBrain):
             exactly lookback letters
 
         Example:
-            >>> from machine import Machine, COURSE_LETTERS, Kinds
-            >>> m = Machine(Kinds.JOINED, letters=COURSE_LETTERS)
-            >>> m.brain.fit("at the ")
-            ['t', 'h', 'e', ' ']
-            >>> m.brain.fit("a")
-            [' ', ' ', ' ', 'a']
+            ```python
+            m = Machine(Kinds.JOINED, letters=COURSE_LETTERS)
+            m.brain.fit("at the ")            # → ['t', 'h', 'e', ' ']
+            m.brain.fit("a")                  # → [' ', ' ', ' ', 'a']
+            ```
         """
         last = split_letters(clue)[-self.m.lookback:]
         return [" "] * (self.m.lookback - len(last)) + last
@@ -61,12 +60,11 @@ class Brain(CardBrain):
             a key
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.JOINED, letters="abc")
-            >>> m.brain.key([2, 0, 1])
-            (2, 0, 1)
-            >>> m.brain.key([2, 0, 1]) == m.brain.key([0, 1, 2])
-            False
+            ```python
+            m = Machine(Kinds.JOINED, letters="abc")
+            m.brain.key([2, 0, 1])            # → (2, 0, 1)
+            m.brain.key([2, 0, 1]) == m.brain.key([0, 1, 2])    # → False
+            ```
         """
         return tuple(ids)
 
@@ -80,10 +78,10 @@ class Brain(CardBrain):
             one long list
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.JOINED, letters="ab")
-            >>> m.brain.make_pool([[1.0, 10.0], [3.0, 20.0]])
-            [1.0, 10.0, 3.0, 20.0]
+            ```python
+            m = Machine(Kinds.JOINED, letters="ab")
+            m.brain.make_pool([[1.0, 10.0], [3.0, 20.0]])    # → [1.0, 10.0, 3.0, 20.0]
+            ```
         """
         return [x for card in picked for x in card]
 
@@ -99,10 +97,10 @@ class Brain(CardBrain):
             the blame for that card
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.JOINED, numbers_per_card=2, letters="ab")
-            >>> m.brain.send_back([1, 2, 3, 4, 5, 6, 7, 8], 1, 4)
-            [3, 4]
+            ```python
+            m = Machine(Kinds.JOINED, numbers_per_card=2, letters="ab")
+            m.brain.send_back([1, 2, 3, 4, 5, 6, 7, 8], 1, 4)    # → [3, 4]
+            ```
         """
         size = self.m.numbers_per_card
         return pool_blame[place * size:(place + 1) * size]      # this card filled its own places

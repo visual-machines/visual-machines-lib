@@ -16,12 +16,12 @@ def relu(x: Grid) -> Tuple[Grid, Back]:                                # a negat
         the new words, and a function that sends blame back
 
     Example:
-        >>> from machine.parts.think import relu
-        >>> out, back = relu([[2.0, -3.0, 0.5]])
-        >>> out
-        [[2.0, 0.0, 0.5]]
-        >>> back([[1.0, 1.0, 1.0]])
-        [[1.0, 0.0, 1.0]]
+        ```python
+        from machine.parts.think import relu
+        out, back = relu([[2.0, -3.0, 0.5]])
+        out                               # → [[2.0, 0.0, 0.5]]
+        back([[1.0, 1.0, 1.0]])           # → [[1.0, 0.0, 1.0]]
+        ```
     """
     out = [[a if a > 0 else 0.0 for a in word] for word in x]
     def relu_back(out_b: Grid) -> Grid:
@@ -41,14 +41,14 @@ def think(x: Grid, grid1: Table, grid2: Table, use_relu: bool = True) -> Tuple[G
         the new words, and a function that sends blame back
 
     Example:
-        >>> from machine.parts.table import Table
-        >>> from machine.parts.think import think
-        >>> one = Table([[1.0, 0.0], [0.0, 1.0]])
-        >>> flip = Table([[0.0, 1.0], [1.0, 0.0]])
-        >>> think([[5.0, -2.0]], one, flip)[0]
-        [[0.0, 5.0]]
-        >>> think([[5.0, -2.0]], one, flip, use_relu=False)[0]
-        [[-2.0, 5.0]]
+        ```python
+        from machine.parts.table import Table
+        from machine.parts.think import think
+        one = Table([[1.0, 0.0], [0.0, 1.0]])
+        flip = Table([[0.0, 1.0], [1.0, 0.0]])
+        think([[5.0, -2.0]], one, flip)[0]    # → [[0.0, 5.0]]
+        think([[5.0, -2.0]], one, flip, use_relu=False)[0]    # → [[-2.0, 5.0]]
+        ```
     """
     h, back1 = grid_times(x, grid1)
     back_relu = lambda b: b

@@ -17,9 +17,10 @@ def add(a: Vector, b: Vector) -> Vector:                              # add two 
         a new list
 
     Example:
-        >>> from machine.parts.maths import add
-        >>> add([1, 2, 3], [10, 20, 30])
-        [11, 22, 33]
+        ```python
+        from machine.parts.maths import add
+        add([1, 2, 3], [10, 20, 30])      # → [11, 22, 33]
+        ```
     """
     return [x + y for x, y in zip(a, b)]
 
@@ -34,9 +35,10 @@ def multiply(a: Vector, b: Vector) -> Vector:                         # multiply
         a new list
 
     Example:
-        >>> from machine.parts.maths import multiply
-        >>> multiply([1, 2, 3], [10, 20, 30])
-        [10, 40, 90]
+        ```python
+        from machine.parts.maths import multiply
+        multiply([1, 2, 3], [10, 20, 30])    # → [10, 40, 90]
+        ```
     """
     return [x * y for x, y in zip(a, b)]
 
@@ -51,9 +53,10 @@ def times(a: Vector, k: float) -> Vector:                            # every num
         a new list
 
     Example:
-        >>> from machine.parts.maths import times
-        >>> times([1, 2, 3], 10)
-        [10, 20, 30]
+        ```python
+        from machine.parts.maths import times
+        times([1, 2, 3], 10)              # → [10, 20, 30]
+        ```
     """
     return [x * k for x in a]
 
@@ -68,9 +71,10 @@ def dot(a: Vector, b: Vector) -> float:                              # multiply 
         one number
 
     Example:
-        >>> from machine.parts.maths import dot
-        >>> dot([1, 2, 3], [10, 20, 30])
-        140
+        ```python
+        from machine.parts.maths import dot
+        dot([1, 2, 3], [10, 20, 30])      # → 140
+        ```
     """
     return sum(map(mul, a, b))
 
@@ -85,9 +89,10 @@ def add_words(x: Grid, y: Grid) -> Grid:                        # add two lists 
         a new list of lists
 
     Example:
-        >>> from machine.parts.maths import add_words
-        >>> add_words([[1, 2], [3, 4]], [[10, 20], [30, 40]])
-        [[11, 22], [33, 44]]
+        ```python
+        from machine.parts.maths import add_words
+        add_words([[1, 2], [3, 4]], [[10, 20], [30, 40]])    # → [[11, 22], [33, 44]]
+        ```
     """
     return [add(a, b) for a, b in zip(x, y)]
 
@@ -102,9 +107,10 @@ def score_all(cards: Grid, word: Vector) -> Vector:                    # one sco
         one score for each card
 
     Example:
-        >>> from machine.parts.maths import score_all
-        >>> score_all([[1, 0], [0, 1], [1, 1]], [5, 7])
-        [5, 7, 12]
+        ```python
+        from machine.parts.maths import score_all
+        score_all([[1, 0], [0, 1], [1, 1]], [5, 7])    # → [5, 7, 12]
+        ```
     """
     return [dot(card, word) for card in cards]
 
@@ -119,9 +125,10 @@ def mix(shares: Vector, cards: Grid) -> Vector:                     # that share
         one blended card
 
     Example:
-        >>> from machine.parts.maths import mix
-        >>> mix([0.75, 0.25], [[4.0, 0.0], [0.0, 8.0]])
-        [3.0, 2.0]
+        ```python
+        from machine.parts.maths import mix
+        mix([0.75, 0.25], [[4.0, 0.0], [0.0, 8.0]])    # → [3.0, 2.0]
+        ```
     """
     return [dot(shares, column) for column in zip(*cards)]
 
@@ -137,9 +144,10 @@ def card_times_grid(card: Vector, grid: Grid) -> Vector:            # one card t
         a new list, one number per column
 
     Example:
-        >>> from machine.parts.maths import card_times_grid
-        >>> card_times_grid([1, 2], [[1, 0, 1], [0, 1, 1]])
-        [1, 2, 3]
+        ```python
+        from machine.parts.maths import card_times_grid
+        card_times_grid([1, 2], [[1, 0, 1], [0, 1, 1]])    # → [1, 2, 3]
+        ```
     """
     return [dot(card, column) for column in zip(*grid)]
 
@@ -154,11 +162,11 @@ def softmax(scores: Sequence[float]) -> Vector:                        # scores 
         the shares
 
     Example:
-        >>> from machine.parts.maths import softmax
-        >>> [round(s, 3) for s in softmax([2.0, 1.0, 0.0])]
-        [0.665, 0.245, 0.09]
-        >>> softmax([1000.0, 1000.0])
-        [0.5, 0.5]
+        ```python
+        from machine.parts.maths import softmax
+        [round(s, 3) for s in softmax([2.0, 1.0, 0.0])]    # → [0.665, 0.245, 0.09]
+        softmax([1000.0, 1000.0])         # → [0.5, 0.5]
+        ```
     """
     m = max(scores)                         # taking away the biggest changes no share
     e = [math.exp(s - m) for s in scores]
@@ -175,8 +183,9 @@ def biggest(values: Sequence[float]) -> int:                        # the place 
         a place, counting from 0
 
     Example:
-        >>> from machine.parts.maths import biggest
-        >>> biggest([4, 8, 1])
-        1
+        ```python
+        from machine.parts.maths import biggest
+        biggest([4, 8, 1])                # → 1
+        ```
     """
     return values.index(max(values))

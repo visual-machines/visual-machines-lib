@@ -19,12 +19,13 @@ def normalise(x: Grid, scale: Table, shift: Table) -> Tuple[Grid, Back]:
         the tidied words, and a function that sends blame back
 
     Example:
-        >>> from machine.parts.normalise import normalise
-        >>> from machine.parts.table import Table
-        >>> scale, shift = Table([[1.0, 1.0, 1.0]]), Table([[0.0, 0.0, 0.0]])
-        >>> out, back = normalise([[10.0, 20.0, 30.0]], scale, shift)
-        >>> [round(a, 3) for a in out[0]]
-        [-1.225, 0.0, 1.225]
+        ```python
+        from machine.parts.normalise import normalise
+        from machine.parts.table import Table
+        scale, shift = Table([[1.0, 1.0, 1.0]]), Table([[0.0, 0.0, 0.0]])
+        out, back = normalise([[10.0, 20.0, 30.0]], scale, shift)
+        [round(a, 3) for a in out[0]]     # → [-1.225, 0.0, 1.225]
+        ```
     """
     out, kept = [], []
     for word in x:

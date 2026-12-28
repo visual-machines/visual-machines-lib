@@ -10,10 +10,10 @@ class Brain(CardBrain):
     """The average machine: the clue's cards are averaged, so their order does not count.
 
     Example:
-        >>> from machine import Machine, COURSE_LETTERS, Kinds
-        >>> m = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
-        >>> m.brain.pool("eht ") == m.brain.pool("the ")
-        True
+        ```python
+        m = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
+        m.brain.pool("eht ") == m.brain.pool("the ")    # → True
+        ```
     """
     DEFAULTS = {"lookback": 4, "numbers_per_card": 2, "cards_per_letter": 1, "seed": 42}
     POOLING, POOLED = "average", "the average of the cards"
@@ -25,9 +25,9 @@ class Brain(CardBrain):
             a count
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> Machine(Kinds.AVERAGE, numbers_per_card=2, letters="ab").brain.width()
-            2
+            ```python
+            Machine(Kinds.AVERAGE, numbers_per_card=2, letters="ab").brain.width()    # → 2
+            ```
         """
         return self.m.numbers_per_card
 
@@ -41,12 +41,11 @@ class Brain(CardBrain):
             a list of letters
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.AVERAGE, letters="abcdefgh")
-            >>> m.brain.fit("abcdefgh")
-            ['e', 'f', 'g', 'h']
-            >>> m.brain.fit("ab")
-            ['a', 'b']
+            ```python
+            m = Machine(Kinds.AVERAGE, letters="abcdefgh")
+            m.brain.fit("abcdefgh")           # → ['e', 'f', 'g', 'h']
+            m.brain.fit("ab")                 # → ['a', 'b']
+            ```
         """
         return split_letters(clue)[-self.m.lookback:]
 
@@ -60,12 +59,11 @@ class Brain(CardBrain):
             a key
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.AVERAGE, letters="abc")
-            >>> m.brain.key([2, 0, 1])
-            (0, 1, 2)
-            >>> m.brain.key([2, 0, 1]) == m.brain.key([0, 1, 2])
-            True
+            ```python
+            m = Machine(Kinds.AVERAGE, letters="abc")
+            m.brain.key([2, 0, 1])            # → (0, 1, 2)
+            m.brain.key([2, 0, 1]) == m.brain.key([0, 1, 2])    # → True
+            ```
         """
         return tuple(sorted(ids))
 
@@ -79,10 +77,10 @@ class Brain(CardBrain):
             the pool
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.AVERAGE, letters="ab")
-            >>> m.brain.make_pool([[1.0, 10.0], [3.0, 20.0]])
-            [2.0, 15.0]
+            ```python
+            m = Machine(Kinds.AVERAGE, letters="ab")
+            m.brain.make_pool([[1.0, 10.0], [3.0, 20.0]])    # → [2.0, 15.0]
+            ```
         """
         return [sum(numbers) / len(picked) for numbers in zip(*picked)]
 
@@ -98,9 +96,9 @@ class Brain(CardBrain):
             the blame for that card
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.AVERAGE, letters="ab")
-            >>> m.brain.send_back([0.8, -0.4], 0, 4)
-            [0.2, -0.1]
+            ```python
+            m = Machine(Kinds.AVERAGE, letters="ab")
+            m.brain.send_back([0.8, -0.4], 0, 4)    # → [0.2, -0.1]
+            ```
         """
         return [b / how_many for b in pool_blame]   # each card was one part of the average

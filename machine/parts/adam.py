@@ -15,15 +15,15 @@ def adam(tables: Sequence[Table], steps: int, count: int, step: float = 0.01) ->
         step: how big
 
     Example:
-        >>> from machine.parts.adam import adam
-        >>> from machine.parts.table import Table
-        >>> t = Table([[1.0, 1.0]])
-        >>> t.b = [[2.0, -0.5]]
-        >>> adam([t], steps=1, count=1, step=0.1)
-        >>> [round(x, 3) for x in t.v[0]]
-        [0.9, 1.1]
-        >>> t.b
-        [[0.0, 0.0]]
+        ```python
+        from machine.parts.adam import adam
+        from machine.parts.table import Table
+        t = Table([[1.0, 1.0]])
+        t.b = [[2.0, -0.5]]
+        adam([t], steps=1, count=1, step=0.1)
+        [round(x, 3) for x in t.v[0]]     # → [0.9, 1.1]
+        t.b                               # → [[0.0, 0.0]]
+        ```
     """
     fix1, fix2 = 1 - 0.9 ** steps, 1 - 0.999 ** steps
     for t in tables:

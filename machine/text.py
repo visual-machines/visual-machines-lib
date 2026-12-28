@@ -18,9 +18,9 @@ def read_text(name: str) -> str:
         the whole text
 
     Example:
-        >>> from machine import read_text
-        >>> read_text("data.txt")[:14]
-        'the little cat'
+        ```python
+        read_text("data.txt")[:14]        # → 'the little cat'
+        ```
     """
     path = Path(name) if Path(name).is_file() else DATA / name
     if not path.is_file():
@@ -39,9 +39,10 @@ def split_letters(text: str) -> List[str]:
         a list of symbols
 
     Example:
-        >>> from machine.text import split_letters
-        >>> split_letters("hi 👩🏾‍💻🇬🇭")
-        ['h', 'i', ' ', '👩🏾‍💻', '🇬🇭']
+        ```python
+        from machine.text import split_letters
+        split_letters("hi 👩🏾‍💻🇬🇭")        # → ['h', 'i', ' ', '👩🏾‍💻', '🇬🇭']
+        ```
     """
     if text.isascii():
         return list(text)
@@ -68,12 +69,12 @@ def check_text(text: str) -> None:
         text: what was given
 
     Example:
-        >>> from machine.text import check_text
-        >>> check_text("the cat sat.")
-        >>> check_text("data.txt")
-        Traceback (most recent call last):
-            ...
-        machine.errors.MachineError: "data.txt" looks like a file name. Use read_text("data.txt") first.
+        ```python
+        from machine.text import check_text
+        check_text("the cat sat.")
+        check_text("data.txt")
+        # → error: "data.txt" looks like a file name. Use read_text("data.txt") first.
+        ```
     """
     if not isinstance(text, str):
         raise MachineError("I need text, such as \"the cat sat.\"")
@@ -91,9 +92,9 @@ def generate_questions(text: str, lookback: int = 4) -> List[Tuple[str, str]]:
         a list of (clue, answer) pairs
 
     Example:
-        >>> from machine import generate_questions
-        >>> generate_questions("the cat", 4)
-        [('the ', 'c'), ('he c', 'a'), ('e ca', 't')]
+        ```python
+        generate_questions("the cat", 4)    # → [('the ', 'c'), ('he c', 'a'), ('e ca', 't')]
+        ```
     """
     check_text(text)
     symbols = split_letters(text)

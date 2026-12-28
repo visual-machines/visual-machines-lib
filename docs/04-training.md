@@ -11,44 +11,35 @@ The machine gives every letter a **share**, and all the shares add up to 1. The 
 `ln` is the natural logarithm, a button on any scientific calculator. A share of 1 gives a loss of 0, and a smaller share gives a bigger loss.
 
 ```python
->>> import math
->>> from machine import *
->>> machine = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
->>> share = machine.shares("the ")["c"]
-(not trained yet, so this is a random guess)
->>> round(share, 4)
-0.0536
->>> round(-math.log(share), 3)
-2.926
->>> round(machine.how_wrong("the ", "c"), 3)
-2.926
-
+import math
+from machine import *
+machine = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
+share = machine.shares("the ")["c"]
+round(share, 4)                   # → 0.0536
+round(-math.log(share), 3)        # → 2.926
+round(machine.how_wrong("the ", "c"), 3)    # → 2.926
 ```
 
 ## Train and measure
 
 ```python
->>> text = machine.read_text("data.txt")
->>> questions = machine.generate_questions(text)
->>> machine.count_right(questions)
-26
->>> machine.train(text, rounds=100)
-  round    1 of 100: loss 3.162
-  round   10 of 100: loss 3.087
-  round   20 of 100: loss 2.971
-  round   30 of 100: loss 2.882
-  round   40 of 100: loss 2.832
-  round   50 of 100: loss 2.800
-  round   60 of 100: loss 2.778
-  round   70 of 100: loss 2.763
-  round   80 of 100: loss 2.752
-  round   90 of 100: loss 2.744
-  round  100 of 100: loss 2.738
->>> machine.count_right(questions)
-84
->>> round(machine.average_loss(questions), 3)
-2.737
-
+text = machine.read_text("data.txt")
+questions = machine.generate_questions(text)
+machine.count_right(questions)    # → 26
+machine.train(text, rounds=100)
+# →   round    1 of 100: loss 3.162
+# →   round   10 of 100: loss 3.087
+# →   round   20 of 100: loss 2.971
+# →   round   30 of 100: loss 2.882
+# →   round   40 of 100: loss 2.832
+# →   round   50 of 100: loss 2.800
+# →   round   60 of 100: loss 2.778
+# →   round   70 of 100: loss 2.763
+# →   round   80 of 100: loss 2.752
+# →   round   90 of 100: loss 2.744
+# →   round  100 of 100: loss 2.738
+machine.count_right(questions)    # → 84
+round(machine.average_loss(questions), 3)    # → 2.737
 ```
 
 ## Rounds and changes
@@ -56,11 +47,9 @@ The machine gives every letter a **share**, and all the shares add up to 1. The 
 The counting machine counts once. The average and joined machines take `rounds`. The attention and transformer machines take `changes`: each change reads 32 short pieces of the text, not all of it.
 
 ```python
->>> transformer = Machine(Kinds.TRANSFORMER, letters=COURSE_LETTERS)
->>> loss = transformer.train(text, changes=3, show=False)
->>> round(loss, 3)
-3.088
-
+transformer = Machine(Kinds.TRANSFORMER, letters=COURSE_LETTERS)
+loss = transformer.train(text, changes=3, show=False)
+round(loss, 3)                    # → 3.088
 ```
 
 ## The catch
@@ -68,12 +57,10 @@ The counting machine counts once. The average and joined machines take `rounds`.
 Being right on the text it trained on can be memory, not learning. Keep some text away and test on that.
 
 ```python
->>> fresh = Machine(Kinds.JOINED)
->>> fresh.train(text[:300], show=False)
->>> new = fresh.generate_questions(text[300:])
->>> print(fresh.count_right(new), "of", len(new))
-60 of 105
-
+fresh = Machine(Kinds.JOINED)
+fresh.train(text[:300], show=False)
+new = fresh.generate_questions(text[300:])
+print(fresh.count_right(new), "of", len(new))    # → 60 of 105
 ```
 
 ## What we did

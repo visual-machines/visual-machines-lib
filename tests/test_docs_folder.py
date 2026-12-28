@@ -1,6 +1,7 @@
 # Every example in the docs folder is run, page by page, so the pages cannot go out of date.
-import contextlib, doctest, io, unittest
+import unittest
 from pathlib import Path
+from examples import check
 
 PAGES = sorted((Path(__file__).resolve().parent.parent / "docs").glob("*.md"))
 
@@ -10,7 +11,4 @@ class DocsFolder(unittest.TestCase):
         self.assertTrue(PAGES)
         for page in PAGES:
             with self.subTest(page=page.name):
-                report = io.StringIO()
-                with contextlib.redirect_stdout(report):
-                    result = doctest.testfile(str(page), module_relative=False, encoding="utf-8")
-                self.assertEqual(result.failed, 0, report.getvalue())
+                check(page.read_text(encoding="utf-8"))

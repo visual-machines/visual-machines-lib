@@ -4,32 +4,15 @@ from enum import Enum
 
 
 class Models(str, Enum):
-    """The machines that come with the library, ready to load. Type Models. to see them all.
-
-    The choices:
-        Models.SANKOFA_8             trained, the one to start with
-        Models.SANKOFA_8_UNTRAINED   the same, before training
-        Models.NO_ORDER_8            trained, but cannot see order
-        Models.ONE_CARD_2            the smallest trained one
-        Models.SANKOFA_TRANSFORMER   a trained transformer
-        Models.WORKSHEET_ONE_CARD    the hand-worked example, one card
-        Models.WORKSHEET_TWO_CARDS   the hand-worked example, two cards
-
-    Each one is also its name as text, so Models.SANKOFA_8 and "sankofa-8" do the same.
+    """A trained machine that comes with the library. Type Models. and pick one to load.
 
     Example:
-        >>> from machine import Machine, Models
-        >>> Machine.load(Models.SANKOFA_8).guess("the ")
-        'c'
-        >>> for model in Models:
-        ...     print(model)
-        sankofa-8
-        sankofa-8-untrained
-        no-order-8
-        one-card-2
-        sankofa-transformer
-        worksheet-one-card
-        worksheet-two-cards
+        ```python
+        machine = Machine()
+        machine.load(Models.SANKOFA_8)
+        # → <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
+        machine.write("the ", 30, temperature=0.5)    # → 'the cat is soft and the ball to th'
+        ```
     """
 
     SANKOFA_8 = "sankofa-8"

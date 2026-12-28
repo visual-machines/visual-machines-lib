@@ -22,13 +22,12 @@ def how_wrong(shares: Vector, right: int) -> float:
         the loss
 
     Example:
-        >>> from machine.blame import how_wrong
-        >>> round(how_wrong([0.9, 0.1], 0), 3)
-        0.105
-        >>> round(how_wrong([0.9, 0.1], 1), 3)
-        2.303
-        >>> round(how_wrong([0.5, 0.5], 0), 3)
-        0.693
+        ```python
+        from machine.blame import how_wrong
+        round(how_wrong([0.9, 0.1], 0), 3)    # → 0.105
+        round(how_wrong([0.9, 0.1], 1), 3)    # → 2.303
+        round(how_wrong([0.5, 0.5], 0), 3)    # → 0.693
+        ```
     """
     return -math.log(shares[right] + 1e-300)
 
@@ -42,9 +41,10 @@ def empty_pile(cards: Grid) -> Grid:
         the same shape, all 0.0
 
     Example:
-        >>> from machine.blame import empty_pile
-        >>> empty_pile([[0.3, -0.8], [0.5, 0.1]])
-        [[0.0, 0.0], [0.0, 0.0]]
+        ```python
+        from machine.blame import empty_pile
+        empty_pile([[0.3, -0.8], [0.5, 0.1]])    # → [[0.0, 0.0], [0.0, 0.0]]
+        ```
     """
     return [[0.0] * len(card) for card in cards]
 
@@ -62,15 +62,14 @@ def add_up_blame(kind: "CardBrain", clue_cards: Grid, answer_cards: Grid, groups
         blame for the clue cards, blame for the answer cards, total loss, number right
 
     Example:
-        >>> from machine import Machine, COURSE_LETTERS
-        >>> from machine.blame import add_up_blame
-        >>> m = Machine(letters=COURSE_LETTERS)
-        >>> groups = m.brain.groups([("the ", "c")])
-        >>> clue_pile, answer_pile, loss, right = add_up_blame(m.brain, m.brain.cards, m.brain.answers, groups)
-        >>> round(loss, 3), right
-        (2.926, 0)
-        >>> [round(x, 3) for x in clue_pile[COURSE_LETTERS.index("t")]]
-        [0.076, 0.123]
+        ```python
+        from machine.blame import add_up_blame
+        m = Machine(letters=COURSE_LETTERS)
+        groups = m.brain.groups([("the ", "c")])
+        clue_pile, answer_pile, loss, right = add_up_blame(m.brain, m.brain.cards, m.brain.answers, groups)
+        round(loss, 3), right             # → (2.926, 0)
+        [round(x, 3) for x in clue_pile[COURSE_LETTERS.index("t")]]    # → [0.076, 0.123]
+        ```
     """
     clue_pile = empty_pile(clue_cards)
     answer_pile = clue_pile if answer_cards is clue_cards else empty_pile(answer_cards)

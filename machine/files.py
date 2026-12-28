@@ -17,16 +17,10 @@ def ready_made() -> List[str]:
         a list of names, for Machine.load
 
     Example:
-        >>> from machine.files import ready_made
-        >>> for name in ready_made():
-        ...     print(name)
-        no-order-8
-        one-card-2
-        sankofa-8
-        sankofa-8-untrained
-        sankofa-transformer
-        worksheet-one-card
-        worksheet-two-cards
+        ```python
+        from machine.files import ready_made
+        ready_made()                      # → ['no-order-8', 'one-card-2', 'sankofa-8', ...]
+        ```
     """
     return sorted(p.stem for p in READY.glob("*.json"))
 
@@ -41,12 +35,12 @@ def read_machine(name: str) -> SavedMachine:
         the file's contents, as a dictionary
 
     Example:
-        >>> from machine.files import read_machine
-        >>> data = read_machine("sankofa-8")
-        >>> sorted(data)[:4]
-        ['about', 'alphabet', 'answer', 'clue']
-        >>> data["context"], len(data["alphabet"])
-        (4, 24)
+        ```python
+        from machine.files import read_machine
+        data = read_machine("sankofa-8")
+        sorted(data)[:4]                  # → ['about', 'alphabet', 'answer', 'clue']
+        data["context"], len(data["alphabet"])    # → (4, 24)
+        ```
     """
     for path in (Path(name), SAVED / (name + ".json"), READY / (name + ".json")):
         if path.suffix == ".json" and path.is_file():
@@ -65,14 +59,14 @@ def write_machine(name: str, data: SavedMachine) -> Path:
         the path it wrote
 
     Example:
-        >>> import tempfile
-        >>> from machine.files import write_machine, read_machine
-        >>> folder = tempfile.mkdtemp()
-        >>> path = write_machine(folder + "/tiny.json", {"hello": "world"})
-        >>> path.name
-        'tiny.json'
-        >>> read_machine(str(path))
-        {'hello': 'world'}
+        ```python
+        import tempfile
+        from machine.files import write_machine, read_machine
+        folder = tempfile.mkdtemp()
+        path = write_machine(folder + "/tiny.json", {"hello": "world"})
+        path.name                         # → 'tiny.json'
+        read_machine(str(path))           # → {'hello': 'world'}
+        ```
     """
     path = Path(name) if name.endswith(".json") else SAVED / (name + ".json")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -89,13 +83,12 @@ def kind_of(data: SavedMachine) -> str:
         the kind's name
 
     Example:
-        >>> from machine.files import kind_of
-        >>> kind_of({"kind": "transformer"})
-        'transformer'
-        >>> kind_of({"pooling": "average"})
-        'average'
-        >>> kind_of({"pooling": "join"})
-        'joined'
+        ```python
+        from machine.files import kind_of
+        kind_of({"kind": "transformer"})    # → 'transformer'
+        kind_of({"pooling": "average"})    # → 'average'
+        kind_of({"pooling": "join"})      # → 'joined'
+        ```
     """
     if "kind" in data:
         return data["kind"]

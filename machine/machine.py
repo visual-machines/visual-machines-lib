@@ -71,29 +71,30 @@ class Machine:
         letters: the letters it has cards for
 
     Example:
-        >>> from machine import Machine, Models, COURSE_LETTERS, Kinds
-        >>> m = Machine(Kinds.AVERAGE, lookback=4, numbers_per_card=2, letters=COURSE_LETTERS)
-        >>> text = m.read_text("data.txt")
-        >>> m.train(text, rounds=100, show=False)
-        >>> m.count_right(m.generate_questions(text))
-        84
+        ```python
+        machine = Machine(Kinds.AVERAGE, lookback=4, numbers_per_card=2, letters=COURSE_LETTERS)
+        text = machine.read_text("data.txt")
+        machine.train(text, rounds=100, show=False)
+        machine.count_right(machine.generate_questions(text))    # → 84
+        ```
 
         Any text works, emojis included. The machine takes its letters from it:
 
-        >>> fun = Machine(Kinds.COUNTING)
-        >>> fun.train("🐱🐶🎉🐱🐶🎉")
-        >>> fun.guess("🐶")
-        '🎉'
+        ```python
+        fun = Machine(Kinds.COUNTING)
+        fun.train("🐱🐶🎉🐱🐶🎉")
+        fun.guess("🐶")                    # → '🎉'
+        ```
 
     About the seed: a new machine's cards are filled with random numbers, and seed fixes which ones:
 
-        >>> first, again = Machine(letters="abc", seed=5), Machine(letters="abc", seed=5)
-        >>> first.pick_up_cards("a") == again.pick_up_cards("a")  # doctest: +ELLIPSIS
-        (not trained yet...
-        True
-        >>> Machine(letters="abc", seed=6).pick_up_cards("a") == first.pick_up_cards("a")  # doctest: +ELLIPSIS
-        (not trained yet...
-        False
+        ```python
+        first, again = Machine(letters="abc", seed=5), Machine(letters="abc", seed=5)
+        first.pick_up_cards("a") == again.pick_up_cards("a")
+        # → True
+        Machine(letters="abc", seed=6).pick_up_cards("a") == first.pick_up_cards("a")
+        # → False
+        ```
     """
     def __init__(self, kind: Optional[str] = None, lookback: Optional[int] = None, numbers_per_card: Optional[int] = None,
                  cards_per_letter: Optional[int] = None, heads: Optional[int] = None, blocks: Optional[int] = None,
@@ -131,9 +132,10 @@ class Machine:
             a line of text
 
         Example:
-            >>> from machine import Machine, Models
-            >>> print(Machine.load(Models.SANKOFA_8))
-            <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
+            ```python
+            print(Machine.load(Models.SANKOFA_8))
+            # → <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
+            ```
         """
         settings = ", ".join("%s=%s" % (n, getattr(self, n)) for n in self.brain.DEFAULTS if n != "seed")
         if self.step is not None and "step" not in self.brain.DEFAULTS:
@@ -154,9 +156,9 @@ class Machine:
             the whole text
 
         Example:
-            >>> from machine import Machine, Models
-            >>> Machine().read_text("data.txt")[:14]
-            'the little cat'
+            ```python
+            Machine().read_text("data.txt")[:14]    # → 'the little cat'
+            ```
         """
         return read_text(name)
 
@@ -173,21 +175,22 @@ class Machine:
             a list of (clue, answer) pairs
 
         Example:
-            >>> from machine import Machine, Models
-            >>> Machine(lookback=4).generate_questions("the cat")
-            [('the ', 'c'), ('he c', 'a'), ('e ca', 't')]
+            ```python
+            Machine(lookback=4).generate_questions("the cat")
+            # → [('the ', 'c'), ('he c', 'a'), ('e ca', 't')]
+            ```
 
             A longer lookback means longer clues and fewer questions:
 
-            >>> Machine(lookback=6).generate_questions("the cat.")
-            [('the ca', 't'), ('he cat', '.')]
+            ```python
+            Machine(lookback=6).generate_questions("the cat.")    # → [('the ca', 't'), ('he cat', '.')]
+            ```
 
             Too little text:
 
-            >>> Machine(lookback=4).generate_questions("the")  # doctest: +ELLIPSIS
-            Traceback (most recent call last):
-                ...
-            machine.errors.MachineError: I need at least 5 letters...
+            ```python
+            Machine(lookback=4).generate_questions("the")    # → error: I need at least 5 letters...
+            ```
         """
         check_text(text)
         if not self.brain.trained():
@@ -203,13 +206,12 @@ class Machine:
             guessing: also warn that an untrained machine guesses at random
 
         Example:
-            >>> from machine import Machine, Models
-            >>> m = Machine(letters="abc")
-            >>> m.check_clue("cab", guessing=False)
-            >>> m.check_clue("cat", guessing=False)
-            Traceback (most recent call last):
-                ...
-            machine.errors.MachineError: I have no card for 't'. Train on text that has it. I know these letters: 'abc'
+            ```python
+            machine = Machine(letters="abc")
+            machine.check_clue("cab", guessing=False)
+            machine.check_clue("cat", guessing=False)
+            # → error: I have no card for 't'. Train on text that has it. I know these letters: 'abc'
+            ```
         """
         if not clue:
             raise MachineError("Give me at least one letter.")
@@ -230,12 +232,11 @@ class Machine:
             what: the name of the thing that was asked for
 
         Example:
-            >>> from machine import Machine, Models, Kinds
-            >>> Machine(Kinds.AVERAGE).cards_only("find_blame")
-            >>> Machine(Kinds.COUNTING).cards_only("find_blame")
-            Traceback (most recent call last):
-                ...
-            machine.errors.MachineError: find_blame works on the average and joined machines, not on the counting machine.
+            ```python
+            Machine(Kinds.AVERAGE).cards_only("find_blame")
+            Machine(Kinds.COUNTING).cards_only("find_blame")
+            # → error: find_blame works on the average and joined machines, not on the counting machine.
+            ```
         """
         if self.kind not in ("average", "joined"):
             raise MachineError("%s works on the average and joined machines, not on the %s machine." % (what, self.kind))
@@ -250,9 +251,9 @@ class Machine:
             a list of cards, each a list of numbers
 
         Example:
-            >>> from machine import Machine, Models
-            >>> len(Machine.load(Models.SANKOFA_8).pick_up_cards("the "))
-            4
+            ```python
+            len(Machine.load(Models.SANKOFA_8).pick_up_cards("the "))    # → 4
+            ```
         """
         if self.kind == "counting":
             raise MachineError("A counting machine has no cards.")
@@ -271,9 +272,9 @@ class Machine:
             the pool
 
         Example:
-            >>> from machine import Machine, Models
-            >>> len(Machine.load(Models.SANKOFA_8).make_pool("the "))
-            32
+            ```python
+            len(Machine.load(Models.SANKOFA_8).make_pool("the "))    # → 32
+            ```
         """
         if self.kind == "counting":
             raise MachineError("A counting machine has no cards, so no pool.")
@@ -290,10 +291,10 @@ class Machine:
             one score for each letter
 
         Example:
-            >>> from machine import Machine, Models
-            >>> m = Machine.load(Models.SANKOFA_8)
-            >>> "%.3f" % max(m.score_all(m.make_pool("the ")))
-            '7.447'
+            ```python
+            machine = Machine.load(Models.SANKOFA_8)
+            "%.3f" % max(machine.score_all(machine.make_pool("the ")))    # → '7.447'
+            ```
         """
         if self.kind == "counting":
             raise MachineError("A counting machine has no cards, so no scores.")
@@ -310,9 +311,9 @@ class Machine:
             the shares
 
         Example:
-            >>> from machine import Machine, Models
-            >>> Machine().turn_into_shares([0.0, 0.0])
-            [0.5, 0.5]
+            ```python
+            Machine().turn_into_shares([0.0, 0.0])    # → [0.5, 0.5]
+            ```
         """
         return turn_into_shares(scores)
 
@@ -328,17 +329,17 @@ class Machine:
             a share for each letter; together they make 1
 
         Example:
-            >>> from machine import Machine, Models
-            >>> "%.3f" % Machine.load(Models.SANKOFA_8).shares("the ")["c"]
-            '0.293'
+            ```python
+            "%.3f" % Machine.load(Models.SANKOFA_8).shares("the ")["c"]    # → '0.293'
+            ```
 
             The three letters it finds most likely:
 
-            >>> shares = Machine.load(Models.SANKOFA_8).shares("the ")
-            >>> sorted(shares, key=shares.get, reverse=True)[:3]
-            ['c', 'd', 'm']
-            >>> round(sum(shares.values()), 6)
-            1.0
+            ```python
+            shares = Machine.load(Models.SANKOFA_8).shares("the ")
+            sorted(shares, key=shares.get, reverse=True)[:3]    # → ['c', 'd', 'm']
+            round(sum(shares.values()), 6)    # → 1.0
+            ```
         """
         self.check_clue(clue)
         return dict(zip(self.letters, self.brain.shares(clue)))
@@ -356,22 +357,22 @@ class Machine:
             one letter
 
         Example:
-            >>> from machine import Machine, Models
-            >>> Machine.load(Models.SANKOFA_8).guess("the ")
-            'c'
+            ```python
+            Machine.load(Models.SANKOFA_8).guess("the ")    # → 'c'
+            ```
 
             Only the last 4 letters count for this machine, so a longer clue gives the same answer:
 
-            >>> m = Machine.load(Models.SANKOFA_8)
-            >>> m.guess("i can see the ") == m.guess("the ")
-            True
+            ```python
+            machine = Machine.load(Models.SANKOFA_8)
+            machine.guess("i can see the ") == machine.guess("the ")    # → True
+            ```
 
             A letter it has no card for:
 
-            >>> m.guess("THE ")  # doctest: +ELLIPSIS
-            Traceback (most recent call last):
-                ...
-            machine.errors.MachineError: I have no card for 'T'. Train on text that has it...
+            ```python
+            machine.guess("THE ")                   # → error: I have no card for 'T'. Train on text that has it...
+            ```
         """
         self.check_clue(clue)
         return self.brain.guess(clue)
@@ -395,31 +396,33 @@ class Machine:
             the start and what was written
 
         Example:
-            >>> from machine import Machine, Models, Kinds
-            >>> Machine(Kinds.COUNTING, letters="the ").write("t", 0)
-            't'
-            >>> Machine.load(Models.SANKOFA_TRANSFORMER).write("the ", 16)
-            'the old dog and the '
+            ```python
+            Machine(Kinds.COUNTING, letters="the ").write("t", 0)    # → 't'
+            Machine.load(Models.SANKOFA_TRANSFORMER).write("the ", 16)    # → 'the old dog and the '
+            ```
 
             The same seed, the same text:
 
-            >>> m = Machine.load(Models.SANKOFA_8)
-            >>> m.write("the ", 30, temperature=0.5) == m.write("the ", 30, temperature=0.5)
-            True
-            >>> len(m.write("the ", 30, temperature=1.5, seed=2))
-            34
+            ```python
+            machine = Machine.load(Models.SANKOFA_8)
+            machine.write("the ", 30, temperature=0.5) == machine.write("the ", 30, temperature=0.5)    # → True
+            len(machine.write("the ", 30, temperature=1.5, seed=2))    # → 34
+            ```
 
             The seed picks the dice. The same seed repeats, another seed differs:
 
-            >>> m.write("the ", 40, temperature=1.5, seed=2) == m.write("the ", 40, temperature=1.5, seed=2)
-            True
-            >>> m.write("the ", 40, temperature=1.5, seed=2) == m.write("the ", 40, temperature=1.5, seed=3)
-            False
+            ```python
+            machine.write("the ", 40, temperature=1.5, seed=2) == machine.write("the ", 40, temperature=1.5, seed=2)
+            # → True
+            machine.write("the ", 40, temperature=1.5, seed=2) == machine.write("the ", 40, temperature=1.5, seed=3)
+            # → False
+            ```
 
             Without a temperature nothing is picked by chance, so the seed changes nothing:
 
-            >>> m.write("the ", 40, seed=2) == m.write("the ", 40, seed=3)
-            True
+            ```python
+            machine.write("the ", 40, seed=2) == machine.write("the ", 40, seed=3)    # → True
+            ```
         """
         self.check_clue(start)
         r = random.Random(seed)             # writing has its own random numbers, so training is not disturbed
@@ -447,9 +450,9 @@ class Machine:
             the loss
 
         Example:
-            >>> from machine import Machine, Models
-            >>> "%.3f" % Machine.load(Models.SANKOFA_8).how_wrong("the ", "c")
-            '1.227'
+            ```python
+            "%.3f" % Machine.load(Models.SANKOFA_8).how_wrong("the ", "c")    # → '1.227'
+            ```
         """
         self.check_clue(clue + answer)
         return how_wrong(self.brain.shares(clue), self.letters.index(answer))
@@ -464,10 +467,10 @@ class Machine:
             the average loss
 
         Example:
-            >>> from machine import Machine, Models
-            >>> m = Machine.load(Models.SANKOFA_8)
-            >>> "%.3f" % m.average_loss(m.generate_questions(m.read_text("data.txt")))
-            '0.313'
+            ```python
+            machine = Machine.load(Models.SANKOFA_8)
+            "%.3f" % machine.average_loss(machine.generate_questions(machine.read_text("data.txt")))    # → '0.313'
+            ```
         """
         return sum(self.how_wrong(c, a) for c, a in questions) / len(questions)
 
@@ -483,19 +486,20 @@ class Machine:
             a whole number
 
         Example:
-            >>> from machine import Machine, Models
-            >>> m = Machine.load(Models.SANKOFA_8)
-            >>> m.count_right(m.generate_questions(m.read_text("data.txt")))
-            358
+            ```python
+            machine = Machine.load(Models.SANKOFA_8)
+            machine.count_right(machine.generate_questions(machine.read_text("data.txt")))    # → 358
+            ```
 
             Train on the first part, test on the rest:
 
-            >>> m = Machine()
-            >>> text = m.read_text("data.txt")
-            >>> m.train(text[:300], show=False)
-            >>> new = m.generate_questions(text[300:])
-            >>> 0 <= m.count_right(new) <= len(new)
-            True
+            ```python
+            machine = Machine()
+            text = machine.read_text("data.txt")
+            machine.train(text[:300], show=False)
+            new = machine.generate_questions(text[300:])
+            0 <= machine.count_right(new) <= len(new)    # → True
+            ```
         """
         memory, right = {}, 0               # the same clue is worked out once. This only saves time.
         for clue, answer in questions:
@@ -517,16 +521,19 @@ class Machine:
             clue: the letters to go on from, such as 'the '
 
         Example:
-            >>> from machine import Machine, Models, Kinds
-            >>> Machine.load(Models.SANKOFA_8).explain("the ")   # doctest: +SKIP
+            ```python
+            Machine.load(Models.SANKOFA_8).explain("the ")
+            ```
 
             A counting machine shows its counts:
 
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.train("the cat sat.")
-            >>> m.explain("a")
-            after 'a' I counted: 't' 2
-            guess: 't'
+            ```python
+            machine = Machine(Kinds.COUNTING)
+            machine.train("the cat sat.")
+            machine.explain("a")
+            # → after 'a' I counted: 't' 2
+            # → guess: 't'
+            ```
         """
         self.check_clue(clue)
         self.brain.explain(clue)
@@ -553,20 +560,20 @@ class Machine:
             a Blame: the blame of every number on every card
 
         Example:
-            >>> from machine import Machine, Models
-            >>> m = Machine.load(Models.SANKOFA_8)
-            >>> len(m.find_blame("the ", "c").of("t"))
-            8
+            ```python
+            machine = Machine.load(Models.SANKOFA_8)
+            len(machine.find_blame("the ", "c").of("t"))    # → 8
+            ```
 
             One question, one step, and the loss before and after:
 
-            >>> m = Machine.load("sankofa-8-untrained")
-            >>> before = m.how_wrong("the ", "c")
-            (not trained yet, so this is a random guess)
-            >>> blame = m.find_blame("the ", "c")
-            >>> m.change_cards(blame)
-            >>> m.how_wrong("the ", "c") < before
-            True
+            ```python
+            machine = Machine.load("sankofa-8-untrained")
+            before = machine.how_wrong("the ", "c")
+            blame = machine.find_blame("the ", "c")
+            machine.change_cards(blame)
+            machine.how_wrong("the ", "c") < before    # → True
+            ```
         """
         self.cards_only("find_blame")
         self.check_clue(clue + answer, guessing=False)
@@ -583,9 +590,9 @@ class Machine:
             a Blame
 
         Example:
-            >>> from machine import Machine, Models
-            >>> Machine.load(Models.SANKOFA_8).add_up_blame([("the ", "c"), ("he d", "t")]).count
-            2
+            ```python
+            Machine.load(Models.SANKOFA_8).add_up_blame([("the ", "c"), ("he d", "t")]).count    # → 2
+            ```
         """
         self.cards_only("add_up_blame")
         clue_pile, answer_pile, _, _ = self.brain.find_blame(self.brain.groups(questions))
@@ -598,13 +605,12 @@ class Machine:
             blame: from find_blame or add_up_blame
 
         Example:
-            >>> from machine import Machine, Models
-            >>> m = Machine.load("sankofa-8-untrained")
-            >>> before = m.how_wrong("the ", "c")
-            (not trained yet, so this is a random guess)
-            >>> m.change_cards(m.find_blame("the ", "c"))
-            >>> m.how_wrong("the ", "c") < before
-            True
+            ```python
+            machine = Machine.load("sankofa-8-untrained")
+            before = machine.how_wrong("the ", "c")
+            machine.change_cards(machine.find_blame("the ", "c"))
+            machine.how_wrong("the ", "c") < before    # → True
+            ```
         """
         self.cards_only("change_cards")
         self.brain.change(blame.cards, blame.answers, blame.count)
@@ -617,11 +623,11 @@ class Machine:
             text: the text to read
 
         Example:
-            >>> from machine import Machine, Models
-            >>> m = Machine()
-            >>> m._take_letters("banana")
-            >>> m.letters
-            ['b', 'a', 'n']
+            ```python
+            machine = Machine()
+            machine._take_letters("banana")
+            machine.letters                         # → ['b', 'a', 'n']
+            ```
         """
         if self._given_letters:
             return
@@ -637,13 +643,12 @@ class Machine:
             text: the text to read
 
         Example:
-            >>> from machine import Machine, Models, Kinds
-            >>> m = Machine(Kinds.AVERAGE)
-            >>> m.train("the cat", rounds=1, show=False)
-            >>> m.add_letters("a zoo")
-            (new letters, new random cards: 'zo')
-            >>> "".join(m.letters)
-            'the cazo'
+            ```python
+            machine = Machine(Kinds.AVERAGE)
+            machine.train("the cat", rounds=1, show=False)
+            machine.add_letters("a zoo")
+            "".join(machine.letters)                # → 'the cazo'
+            ```
         """
         if not self.brain.trained():
             self._take_letters(text)
@@ -673,35 +678,19 @@ class Machine:
             attention and transformer give back the loss of the last 100 changes; the others give nothing
 
         Example:
-            >>> from machine import Machine, Models, Kinds
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.train("the cat sat.")
-            >>> m.guess("t")
-            'h'
+            ```python
+            machine = Machine(Kinds.JOINED)
+            text = machine.read_text("data.txt")
+            machine.train(text, rounds=100)
+            machine.guess("the ")             # → 'c'
+            ```
 
-            A card machine: 100 rounds, then check that the loss went down.
+            A transformer counts changes instead of rounds (use 500 or so; 2 here, to be quick):
 
-            >>> m = Machine(Kinds.JOINED)
-            >>> questions = m.generate_questions(m.read_text("data.txt"))
-            >>> before = m.average_loss(questions)
-            (not trained yet, so this is a random guess)
-            >>> m.train(m.read_text("data.txt"), rounds=50, show=False)
-            >>> m.average_loss(questions) < before
-            True
-
-            The attention kinds count changes, not rounds:
-
-            >>> t = Machine(Kinds.TRANSFORMER)
-            >>> loss = t.train("the cat sat on the mat. " * 4, changes=2, show=False)
-            >>> loss > 0
-            True
-
-            Using the wrong word tells you the right one:
-
-            >>> Machine(Kinds.TRANSFORMER).train("the cat sat on the mat.", rounds=5)  # doctest: +ELLIPSIS
-            Traceback (most recent call last):
-                ...
-            machine.errors.MachineError: A transformer machine has no rounds. Use changes=...
+            ```python
+            machine = Machine(Kinds.TRANSFORMER)
+            loss = machine.train("the cat sat on the mat. " * 4, changes=2)
+            ```
         """
         check_text(text)
         word = self.brain.TRAIN_WORD
@@ -740,19 +729,20 @@ class Machine:
             rounds: how many changes
 
         Example:
-            >>> from machine import Machine, Models
-            >>> m = Machine.load("worksheet-one-card")
-            >>> m.train_on([("the ", "c"), ("he d", "t")], rounds=2)
+            ```python
+            machine = Machine.load("worksheet-one-card")
+            machine.train_on([("the ", "c"), ("he d", "t")], rounds=2)
+            ```
 
             Watch the loss of two questions go down:
 
-            >>> m = Machine.load("worksheet-two-cards")
-            >>> two = [("the ", "c"), ("he d", "t")]
-            >>> start = m.average_loss(two)
-            (not trained yet, so this is a random guess)
-            >>> m.train_on(two, rounds=2)
-            >>> "%.3f then %.3f" % (start, m.average_loss(two))
-            '1.741 then 1.351'
+            ```python
+            machine = Machine.load("worksheet-two-cards")
+            two = [("the ", "c"), ("he d", "t")]
+            start = machine.average_loss(two)
+            machine.train_on(two, rounds=2)
+            "%.3f then %.3f" % (start, machine.average_loss(two))    # → '1.741 then 1.351'
+            ```
         """
         self.cards_only("train_on")
         self.add_letters("".join(clue + answer for clue, answer in questions))
@@ -769,9 +759,9 @@ class Machine:
             a list of names for Machine.load
 
         Example:
-            >>> from machine import Machine, Models
-            >>> "sankofa-8" in Machine.ready_made()
-            True
+            ```python
+            "sankofa-8" in Machine.ready_made()    # → True
+            ```
         """
         return files.ready_made()
 
@@ -787,8 +777,9 @@ class Machine:
             where it was saved
 
         Example:
-            >>> from machine import Machine, Models
-            >>> Machine().save("mine")   # doctest: +SKIP
+            ```python
+            Machine().save("mine")
+            ```
         """
         if str(name) in KINDS:
             raise MachineError('"%s" is the name of a kind of machine. Save it under another name, such as "my-%s".' % (name, name))
@@ -816,37 +807,39 @@ class Machine:
             the Machine
 
         Example:
-            >>> from machine import Machine, Models, Kinds
-            >>> machine = Machine()
-            >>> machine.load(Models.SANKOFA_8)
-            <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
-            >>> machine.guess("the ")
-            'c'
+            ```python
+            machine = Machine()
+            machine.load(Models.SANKOFA_8)
+            # → <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
+            machine.guess("the ")             # → 'c'
+            ```
 
             In one line:
 
-            >>> Machine.load(Models.SANKOFA_8)
-            <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
+            ```python
+            Machine.load(Models.SANKOFA_8)
+            # → <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
+            ```
 
             Start from a ready-made machine and train it on your own words:
 
-            >>> m = Machine.load(Models.SANKOFA_8)
-            >>> m.train("a zebra sat. " * 3, rounds=5, show=False)
-            (new letters, new random cards: 'z')
+            ```python
+            machine = Machine.load(Models.SANKOFA_8)
+            machine.train("a zebra sat. " * 3, rounds=5, show=False)
+            ```
 
             A name that does not exist lists the ones that do:
 
-            >>> Machine.load("nope")  # doctest: +ELLIPSIS
-            Traceback (most recent call last):
-                ...
-            machine.errors.MachineError: There is no saved machine "nope". Ready-made ones: ...
+            ```python
+            Machine.load("nope")              # → error: There is no saved machine "nope". Ready-made ones: ...
+            ```
 
             If you chose a kind or a setting that the saved machine does not have, it says so:
 
-            >>> Machine(Kinds.TRANSFORMER).load(Models.SANKOFA_8)  # doctest: +ELLIPSIS
-            Traceback (most recent call last):
-                ...
-            machine.errors.MachineError: You made a machine with kind transformer, but "sankofa-8" has kind joined...
+            ```python
+            Machine(Kinds.TRANSFORMER).load(Models.SANKOFA_8)
+            # → error: You made a machine with kind transformer, but "sankofa-8" has kind joined...
+            ```
         """
 
     @classmethod
@@ -886,11 +879,11 @@ class Blame:
     """The blame of every number on every card, as find_blame gives it.
 
     Example:
-        >>> from machine import Machine, Models, COURSE_LETTERS, Kinds
-        >>> m = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
-        >>> blame = m.find_blame("the ", "c")
-        >>> [round(x, 3) for x in blame.of("t")]
-        [0.076, 0.123]
+        ```python
+        machine = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
+        blame = machine.find_blame("the ", "c")
+        [round(x, 3) for x in blame.of("t")]    # → [0.076, 0.123]
+        ```
     """
     def __init__(self, letters: List[str], cards: Grid, answers: Grid, count: int) -> None:
         """Keep the blame of the clue cards and the answer cards, and how many questions it came from.
@@ -902,10 +895,11 @@ class Blame:
             count: how many questions
 
         Example:
-            >>> from machine.machine import Blame
-            >>> blame = Blame(["a", "b"], [[2.0, -4.0], [0.0, 1.0]], [[0.0, 0.0], [0.0, 0.0]], 2)
-            >>> blame.of("a")
-            [1.0, -2.0]
+            ```python
+            from machine.machine import Blame
+            blame = Blame(["a", "b"], [[2.0, -4.0], [0.0, 1.0]], [[0.0, 0.0], [0.0, 0.0]], 2)
+            blame.of("a")                     # → [1.0, -2.0]
+            ```
         """
         self.letters, self.cards, self.answers, self.count = letters, cards, answers, count
 
@@ -919,11 +913,10 @@ class Blame:
             a list of numbers
 
         Example:
-            >>> from machine import Machine, Models
-            >>> from machine import COURSE_LETTERS
-            >>> m = Machine(letters=COURSE_LETTERS)
-            >>> m._warned = True
-            >>> "%.3f" % m.find_blame("the ", "c").of("t")[0]
-            '0.076'
+            ```python
+            machine = Machine(letters=COURSE_LETTERS)
+            machine._warned = True
+            "%.3f" % machine.find_blame("the ", "c").of("t")[0]    # → '0.076'
+            ```
         """
         return [g / self.count for g in self.cards[self.letters.index(letter)]]

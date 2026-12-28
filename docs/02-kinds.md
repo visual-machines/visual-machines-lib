@@ -11,15 +11,14 @@ Every machine answers the same question, "which letter comes next?", but each ki
 | `TRANSFORMER` | attention and a little thinking, stacked in blocks | the same asking, done in several rounds |
 
 ```python
->>> from machine import *
->>> for kind in Kinds:
-...     print(Machine(kind, letters=COURSE_LETTERS))
-<counting machine: lookback=1 | 0 counts | not trained yet>
-<average machine: lookback=4, numbers_per_card=2, cards_per_letter=1, step=0.5 | 48 numbers | not trained yet>
-<joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | not trained yet>
-<attention machine: lookback=8, numbers_per_card=16, heads=4, blocks=1, step=0.01 | 1664 numbers | not trained yet>
-<transformer machine: lookback=8, numbers_per_card=16, heads=4, blocks=2, step=0.01 | 6688 numbers | not trained yet>
-
+from machine import *
+for kind in Kinds:
+    print(Machine(kind, letters=COURSE_LETTERS))
+# → <counting machine: lookback=1 | 0 counts | not trained yet>
+# → <average machine: lookback=4, numbers_per_card=2, cards_per_letter=1, step=0.5 | 48 numbers | not trained yet>
+# → <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | not trained yet>
+# → <attention machine: lookback=8, numbers_per_card=16, heads=4, blocks=1, step=0.01 | 1664 numbers | not trained yet>
+# → <transformer machine: lookback=8, numbers_per_card=16, heads=4, blocks=2, step=0.01 | 6688 numbers | not trained yet>
 ```
 
 ## The order of letters
@@ -27,17 +26,13 @@ Every machine answers the same question, "which letter comes next?", but each ki
 The average machine cannot tell `"eht "` from `"the "`, because it averages the cards. The joined machine can.
 
 ```python
->>> average = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
->>> joined = Machine(Kinds.JOINED, letters=COURSE_LETTERS)
->>> [round(x, 3) for x in average.make_pool("the ")]
-(not trained yet, so this is a random guess)
-[0.272, -0.494]
->>> [round(x, 3) for x in average.make_pool("eht ")]
-[0.272, -0.494]
->>> joined.make_pool("the ") == joined.make_pool("eht ")
-(not trained yet, so this is a random guess)
-False
-
+average = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
+joined = Machine(Kinds.JOINED, letters=COURSE_LETTERS)
+[round(x, 3) for x in average.make_pool("the ")]
+# → [0.272, -0.494]
+[round(x, 3) for x in average.make_pool("eht ")]    # → [0.272, -0.494]
+joined.make_pool("the ") == joined.make_pool("eht ")
+# → False
 ```
 
 ## Settings
@@ -45,9 +40,8 @@ False
 `lookback` is how many letters the machine reads to make one guess. `numbers_per_card` is how long each card is.
 
 ```python
->>> Machine(Kinds.JOINED, lookback=6, numbers_per_card=4, letters=COURSE_LETTERS)
-<joined machine: lookback=6, numbers_per_card=4, cards_per_letter=2, step=1.5 | 672 numbers | not trained yet>
-
+Machine(Kinds.JOINED, lookback=6, numbers_per_card=4, letters=COURSE_LETTERS)
+# → <joined machine: lookback=6, numbers_per_card=4, cards_per_letter=2, step=1.5 | 672 numbers | not trained yet>
 ```
 
 ## The catch

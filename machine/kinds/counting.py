@@ -16,11 +16,11 @@ class Brain:
     """The counting machine: no cards. It writes down which letter came after each clue.
 
     Example:
-        >>> from machine import Machine, Kinds
-        >>> m = Machine(Kinds.COUNTING)
-        >>> m.train("abab")
-        >>> m.brain.table
-        {'a': {'b': 2}, 'b': {'a': 1}}
+        ```python
+        m = Machine(Kinds.COUNTING)
+        m.train("abab")
+        m.brain.table                     # → {'a': {'b': 2}, 'b': {'a': 1}}
+        ```
     """
     DEFAULTS = {"lookback": 1, "seed": 42}
     TRAIN_WORD = None
@@ -32,9 +32,9 @@ class Brain:
             m: the Machine it belongs to
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> Machine(Kinds.COUNTING).brain.table
-            {}
+            ```python
+            Machine(Kinds.COUNTING).brain.table    # → {}
+            ```
         """
         self.m = m
         self.table = {}                 # clue -> {next letter: how many times}
@@ -46,13 +46,12 @@ class Brain:
             True or False
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.brain.trained()
-            False
-            >>> m.train("abab")
-            >>> m.brain.trained()
-            True
+            ```python
+            m = Machine(Kinds.COUNTING)
+            m.brain.trained()                 # → False
+            m.train("abab")
+            m.brain.trained()                 # → True
+            ```
         """
         return bool(self.table)
 
@@ -63,11 +62,11 @@ class Brain:
             new: a list of letters
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING, letters="ab")
-            >>> m.brain.add_letters(["c"])
-            >>> m.letters
-            ['a', 'b', 'c']
+            ```python
+            m = Machine(Kinds.COUNTING, letters="ab")
+            m.brain.add_letters(["c"])
+            m.letters                         # → ['a', 'b', 'c']
+            ```
         """
         self.m.letters += new
 
@@ -78,11 +77,11 @@ class Brain:
             questions: (clue, answer) pairs
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.brain.train([("a", "b"), ("a", "b"), ("a", "c")])
-            >>> m.brain.table
-            {'a': {'b': 2, 'c': 1}}
+            ```python
+            m = Machine(Kinds.COUNTING)
+            m.brain.train([("a", "b"), ("a", "b"), ("a", "c")])
+            m.brain.table                     # → {'a': {'b': 2, 'c': 1}}
+            ```
         """
         for clue, answer in questions:
             row = self.table.setdefault(clue, {})
@@ -98,13 +97,12 @@ class Brain:
             a dictionary: letter to count
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.train("the cat sat.")
-            >>> m.brain.row("a")
-            {'t': 2}
-            >>> m.brain.row("t")
-            {'h': 1, ' ': 1, '.': 1}
+            ```python
+            m = Machine(Kinds.COUNTING)
+            m.train("the cat sat.")
+            m.brain.row("a")                  # → {'t': 2}
+            m.brain.row("t")                  # → {'h': 1, ' ': 1, '.': 1}
+            ```
         """
         clue = "".join(split_letters(clue)[-self.m.lookback:])
         if clue not in self.table:
@@ -121,13 +119,12 @@ class Brain:
             one score for each letter
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.train("abac")
-            >>> m.letters
-            ['a', 'b', 'c']
-            >>> [round(s, 3) for s in m.brain.scores("a")]
-            [-inf, 0.0, 0.0]
+            ```python
+            m = Machine(Kinds.COUNTING)
+            m.train("abac")
+            m.letters                         # → ['a', 'b', 'c']
+            [round(s, 3) for s in m.brain.scores("a")]    # → [-inf, 0.0, 0.0]
+            ```
         """
         row = self.row(clue)
         return [math.log(row[ch]) if ch in row else -math.inf for ch in self.m.letters]
@@ -142,11 +139,11 @@ class Brain:
             one share for each letter
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.train("ababac")
-            >>> [round(s, 3) for s in m.brain.shares("a")]
-            [0.0, 0.667, 0.333]
+            ```python
+            m = Machine(Kinds.COUNTING)
+            m.train("ababac")
+            [round(s, 3) for s in m.brain.shares("a")]    # → [0.0, 0.667, 0.333]
+            ```
         """
         return turn_into_shares(self.scores(clue))
 
@@ -160,11 +157,11 @@ class Brain:
             one letter
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.train("ababac")
-            >>> m.brain.guess("a")
-            'b'
+            ```python
+            m = Machine(Kinds.COUNTING)
+            m.train("ababac")
+            m.brain.guess("a")                # → 'b'
+            ```
         """
         row = self.row(clue)
         return max(row, key=row.get)    # the first one seen wins a tie
@@ -176,11 +173,11 @@ class Brain:
             a count
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.train("ababac")
-            >>> m.brain.size()
-            3
+            ```python
+            m = Machine(Kinds.COUNTING)
+            m.train("ababac")
+            m.brain.size()                    # → 3
+            ```
         """
         return sum(len(row) for row in self.table.values())
 
@@ -191,11 +188,11 @@ class Brain:
             clue: some letters
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.train("ababac")
-            >>> m.brain.explain("a")
-            after 'a' I counted: 'b' 2, 'c' 1
+            ```python
+            m = Machine(Kinds.COUNTING)
+            m.train("ababac")
+            m.brain.explain("a")              # → after 'a' I counted: 'b' 2, 'c' 1
+            ```
         """
         row = self.row(clue)
         print("after %r I counted:" % "".join(split_letters(clue)[-self.m.lookback:]),
@@ -208,11 +205,12 @@ class Brain:
             a dictionary
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING)
-            >>> m.train("abab")
-            >>> m.brain.state()
-            {'kind': 'counting', 'context': 1, 'table': {'a': {'b': 2}, 'b': {'a': 1}}}
+            ```python
+            m = Machine(Kinds.COUNTING)
+            m.train("abab")
+            m.brain.state()
+            # → {'kind': 'counting', 'context': 1, 'table': {'a': {'b': 2}, 'b': {'a': 1}}}
+            ```
         """
         return {"kind": "counting", "context": self.m.lookback, "table": self.table}
 
@@ -223,10 +221,10 @@ class Brain:
             data: what state() gave
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.COUNTING, letters="ab")
-            >>> m.brain.restore({"table": {"a": {"b": 2}}})
-            >>> m.brain.guess("a")
-            'b'
+            ```python
+            m = Machine(Kinds.COUNTING, letters="ab")
+            m.brain.restore({"table": {"a": {"b": 2}}})
+            m.brain.guess("a")                # → 'b'
+            ```
         """
         self.table = data["table"]

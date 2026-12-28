@@ -16,15 +16,12 @@ That gives you `Machine`, `load`, `Kinds` and `Models` by name. In Python, `impo
 Using the library always goes the same way: **make a machine, then tell it what to do**. It can `train` on a text, or `load` a machine that has already learned. The library comes with trained machines. You pick one from the `Models` list, so you do not have to remember any names.
 
 ```python
->>> from machine import *
->>> sankofa = Machine()
->>> sankofa.load(Models.SANKOFA_8)
-<joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
->>> sankofa.guess("the ")
-'c'
->>> sankofa.write("the ", 30, temperature=0.5)
-'the cat is soft and the ball to th'
-
+from machine import *
+sankofa = Machine()
+sankofa.load(Models.SANKOFA_8)
+# → <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
+sankofa.guess("the ")             # → 'c'
+sankofa.write("the ", 30, temperature=0.5)    # → 'the cat is soft and the ball to th'
 ```
 
 `guess` gives you one letter. `write` guesses again and again, and adds each letter to the end.
@@ -34,20 +31,15 @@ Using the library always goes the same way: **make a machine, then tell it what 
 A new machine knows nothing. You give it text, and it learns from that text. `data.txt` comes with the library.
 
 ```python
->>> machine = Machine(Kinds.AVERAGE)
->>> text = machine.read_text("data.txt")
->>> questions = machine.generate_questions(text)
->>> len(questions)
-405
->>> questions[:3]
-[('the ', 'l'), ('he l', 'i'), ('e li', 't')]
->>> round(machine.average_loss(questions), 3)
-(not trained yet, so this is a random guess)
-3.109
->>> machine.train(text, rounds=100, show=False)
->>> round(machine.average_loss(questions), 3)
-2.735
-
+machine = Machine(Kinds.AVERAGE)
+text = machine.read_text("data.txt")
+questions = machine.generate_questions(text)
+len(questions)                    # → 405
+questions[:3]                     # → [('the ', 'l'), ('he l', 'i'), ('e li', 't')]
+round(machine.average_loss(questions), 3)
+# → 3.109
+machine.train(text, rounds=100, show=False)
+round(machine.average_loss(questions), 3)    # → 2.735
 ```
 
 The **loss** says how wrong the machine is. It went down, so the machine learned something.

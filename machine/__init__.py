@@ -1,9 +1,9 @@
 """Small language models you can open up. One line at the top is enough:
 
-    >>> from machine import *
-    >>> sankofa = load(Models.SANKOFA_8)
-    >>> sankofa.guess("the ")
-    'c'
+    ```python
+    sankofa = load(Models.SANKOFA_8)
+    sankofa.guess("the ")             # → 'c'
+    ```
 
 That gives you:
     Machine              make a new machine

@@ -14,12 +14,13 @@ class Block:                                # one block: look, then think
     """One transformer block: a look at the other letters, then a little thinking about each one.
 
     Example:
-        >>> import random
-        >>> from machine.parts.block import Block
-        >>> block = Block(random.Random(1), 4, add_on=True, norm_on=True, heads=2)
-        >>> out, back = block.run([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]])
-        >>> len(out), len(out[0])
-        (2, 4)
+        ```python
+        import random
+        from machine.parts.block import Block
+        block = Block(random.Random(1), 4, add_on=True, norm_on=True, heads=2)
+        out, back = block.run([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]])
+        len(out), len(out[0])             # → (2, 4)
+        ```
     """
     def __init__(self, r: random.Random, D: int, add_on: bool, norm_on: bool, heads: int = 4) -> None:
         """Make the block's grids of random numbers.
@@ -32,11 +33,12 @@ class Block:                                # one block: look, then think
             heads: looks side by side
 
         Example:
-            >>> import random
-            >>> from machine.parts.block import Block
-            >>> block = Block(random.Random(1), 4, True, True, heads=2)
-            >>> len(block.grids), len(block.tables)
-            (3, 9)
+            ```python
+            import random
+            from machine.parts.block import Block
+            block = Block(random.Random(1), 4, True, True, heads=2)
+            len(block.grids), len(block.tables)    # → (3, 9)
+            ```
         """
         self.add_on, self.norm_on, self.heads = add_on, norm_on, heads
         self.grids = [random_table(r, D, D, 0.3) for _ in range(3)]      # ask, label, content
@@ -59,12 +61,13 @@ class Block:                                # one block: look, then think
             the new words, a function that sends blame back, and the work's own
 
         Example:
-            >>> import random
-            >>> from machine.parts.block import Block
-            >>> block = Block(random.Random(1), 2, add_on=True, norm_on=False, heads=1)
-            >>> out, back, _ = block.step([[1.0, 2.0]], lambda y: (y, lambda b: b), 0)
-            >>> out
-            [[2.0, 4.0]]
+            ```python
+            import random
+            from machine.parts.block import Block
+            block = Block(random.Random(1), 2, add_on=True, norm_on=False, heads=1)
+            out, back, _ = block.step([[1.0, 2.0]], lambda y: (y, lambda b: b), 0)
+            out                               # → [[2.0, 4.0]]
+            ```
         """
         y, back_norm = x, lambda b: b
         if self.norm_on:
@@ -87,12 +90,13 @@ class Block:                                # one block: look, then think
             the new lists, and a function that sends blame back
 
         Example:
-            >>> import random
-            >>> from machine.parts.block import Block
-            >>> block = Block(random.Random(1), 4, True, True, heads=2)
-            >>> out, back = block.run([[1.0, 0.0, 0.0, 0.0]])
-            >>> len(back(out)), len(back.shares)
-            (1, 2)
+            ```python
+            import random
+            from machine.parts.block import Block
+            block = Block(random.Random(1), 4, True, True, heads=2)
+            out, back = block.run([[1.0, 0.0, 0.0, 0.0]])
+            len(back(out)), len(back.shares)    # → (1, 2)
+            ```
         """
         x, back_look, work = self.step(x, lambda y: look(y, self.grids, self.heads), 0)
         x, back_think, _ = self.step(x, lambda y: think(y, self.think1, self.think2), 1)

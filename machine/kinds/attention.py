@@ -24,10 +24,10 @@ class Brain:
     chooses how much to take from the letters before it. You reach it as machine.brain.
 
     Example:
-        >>> from machine import Machine, COURSE_LETTERS, Kinds
-        >>> m = Machine(Kinds.ATTENTION, letters=COURSE_LETTERS)
-        >>> len(m.brain.cards.v), len(m.brain.places.v)
-        (24, 8)
+        ```python
+        m = Machine(Kinds.ATTENTION, letters=COURSE_LETTERS)
+        len(m.brain.cards.v), len(m.brain.places.v)    # → (24, 8)
+        ```
     """
     DEFAULTS = {"lookback": 8, "numbers_per_card": 16, "heads": 4, "blocks": 1, "step": 0.01, "seed": 1}
     TRAIN_WORD = "changes"
@@ -39,10 +39,11 @@ class Brain:
             m: the Machine they belong to
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, lookback=4, numbers_per_card=8, heads=2, letters="abc")
-            >>> [(len(t.v), len(t.v[0])) for t in m.brain.tables]
-            [(3, 8), (4, 8), (3, 8), (8, 8), (8, 8), (8, 8)]
+            ```python
+            m = Machine(Kinds.ATTENTION, lookback=4, numbers_per_card=8, heads=2, letters="abc")
+            [(len(t.v), len(t.v[0])) for t in m.brain.tables]
+            # → [(3, 8), (4, 8), (3, 8), (8, 8), (8, 8), (8, 8)]
+            ```
         """
         self.m, D = m, m.numbers_per_card
         if D % m.heads:
@@ -64,10 +65,10 @@ class Brain:
             D: how many numbers per card
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, letters="abc")
-            >>> len(m.brain.grids), len(m.brain.grids[0].v)
-            (3, 16)
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="abc")
+            len(m.brain.grids), len(m.brain.grids[0].v)    # → (3, 16)
+            ```
         """
         self.grids = [random_table(r, D, D, 0.3) for _ in range(3)]     # ask, label, content
         self.tables = [self.cards, self.places, self.answers] + self.grids
@@ -82,11 +83,11 @@ class Brain:
             the new lists, and a function that sends blame back
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, numbers_per_card=4, heads=2, letters="abc")
-            >>> out, back = m.brain.run([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]])
-            >>> len(out), len(out[0])
-            (2, 4)
+            ```python
+            m = Machine(Kinds.ATTENTION, numbers_per_card=4, heads=2, letters="abc")
+            out, back = m.brain.run([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]])
+            len(out), len(out[0])             # → (2, 4)
+            ```
         """
         return look(x, self.grids, self.m.heads)
 
@@ -97,13 +98,12 @@ class Brain:
             True after at least one change
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION)
-            >>> m.brain.trained()
-            False
-            >>> loss = m.train("the cat sat on the mat. " * 3, changes=1, show=False)
-            >>> m.brain.trained()
-            True
+            ```python
+            m = Machine(Kinds.ATTENTION)
+            m.brain.trained()                 # → False
+            loss = m.train("the cat sat on the mat. " * 3, changes=1, show=False)
+            m.brain.trained()                 # → True
+            ```
         """
         return self.changes > 0
 
@@ -114,11 +114,11 @@ class Brain:
             new: a list of letters
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, letters="ab")
-            >>> m.brain.add_letters(["c"])
-            >>> "".join(m.letters), len(m.brain.cards.v), len(m.brain.answers.v)
-            ('abc', 3, 3)
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="ab")
+            m.brain.add_letters(["c"])
+            "".join(m.letters), len(m.brain.cards.v), len(m.brain.answers.v)    # → ('abc', 3, 3)
+            ```
         """
         r = new_card_random(self.m.seed, len(self.m.letters))
         for ch in new:                                  # one more letter card and answer card each
@@ -138,10 +138,10 @@ class Brain:
             a number for each letter
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, lookback=4, letters="abcdefgh")
-            >>> m.brain.ids("abcdefgh")
-            [4, 5, 6, 7]
+            ```python
+            m = Machine(Kinds.ATTENTION, lookback=4, letters="abcdefgh")
+            m.brain.ids("abcdefgh")           # → [4, 5, 6, 7]
+            ```
         """
         return [self.m.letters.index(ch) for ch in split_letters(clue)[-self.m.lookback:]]
 
@@ -155,11 +155,11 @@ class Brain:
             the lists, a function that sends blame back to the cards, and the look's own
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, letters="abc")
-            >>> pools, back, _ = m.brain.forward([0, 1, 2])
-            >>> len(pools), len(pools[0])
-            (3, 16)
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="abc")
+            pools, back, _ = m.brain.forward([0, 1, 2])
+            len(pools), len(pools[0])         # → (3, 16)
+            ```
         """
         x = [add(self.cards.v[i], p) for i, p in zip(ids, self.places.v)]
         pools, back = self.run(x)
@@ -179,10 +179,10 @@ class Brain:
             a list of numbers
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, letters="abc")
-            >>> len(m.brain.pool("abc"))
-            16
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="abc")
+            len(m.brain.pool("abc"))          # → 16
+            ```
         """
         return self.forward(self.ids(clue))[0][-1]
 
@@ -196,10 +196,10 @@ class Brain:
             one score for each letter
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, letters="abc")
-            >>> [round(s, 3) for s in m.brain.scores("ab")]
-            [-0.326, 0.138, 0.127]
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="abc")
+            [round(s, 3) for s in m.brain.scores("ab")]    # → [-0.326, 0.138, 0.127]
+            ```
         """
         return score_all(self.answers.v, self.pool(clue))
 
@@ -213,10 +213,10 @@ class Brain:
             one share for each letter
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, letters="abc")
-            >>> [round(s, 3) for s in m.brain.shares("ab")]
-            [0.24, 0.382, 0.378]
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="abc")
+            [round(s, 3) for s in m.brain.shares("ab")]    # → [0.24, 0.382, 0.378]
+            ```
         """
         return softmax(self.scores(clue))
 
@@ -230,10 +230,10 @@ class Brain:
             one letter
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, letters="abc")
-            >>> m.brain.guess("ab")
-            'b'
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="abc")
+            m.brain.guess("ab")               # → 'b'
+            ```
         """
         return self.m.letters[biggest(self.scores(clue))]
 
@@ -248,10 +248,10 @@ class Brain:
             the loss, added over the piece
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, letters="abc")
-            >>> round(m.brain.add_blame([0, 1, 2], [1, 2, 0]), 3)
-            3.559
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="abc")
+            round(m.brain.add_blame([0, 1, 2], [1, 2, 0]), 3)    # → 3.559
+            ```
         """
         pools, back, _ = self.forward(window)
         pool_blames, loss = [], 0.0
@@ -277,13 +277,13 @@ class Brain:
             the loss, averaged over the last 100 changes
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, letters="abc")
-            >>> loss = m.brain.train("abcabcabcabc", 2, lambda n, total, loss: print(n, "of", total, round(loss, 3)))
-            1 of 2 1.12
-            2 of 2 1.076
-            >>> round(loss, 3)
-            1.098
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="abc")
+            loss = m.brain.train("abcabcabcabc", 2, lambda n, total, loss: print(n, "of", total, round(loss, 3)))
+            # → 1 of 2 1.12
+            # → 2 of 2 1.076
+            round(loss, 3)                    # → 1.098
+            ```
         """
         place = {ch: i for i, ch in enumerate(self.m.letters)}
         numbers = [place[ch] for ch in split_letters(text)]
@@ -307,9 +307,9 @@ class Brain:
             a count
 
         Example:
-            >>> from machine import Machine, COURSE_LETTERS, Kinds
-            >>> Machine(Kinds.ATTENTION, letters=COURSE_LETTERS).brain.size()
-            1664
+            ```python
+            Machine(Kinds.ATTENTION, letters=COURSE_LETTERS).brain.size()    # → 1664
+            ```
         """
         return sum(len(row) for t in self.tables for row in t.v)
 
@@ -320,12 +320,13 @@ class Brain:
             clue: some letters
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, lookback=4, numbers_per_card=4, heads=2, letters="abc")
-            >>> m.brain.explain("abc")
-            clue: 'abc'
-              block 1, head 1, the last letter looks at: 'a' 34% 'b' 34% 'c' 32%
-              block 1, head 2, the last letter looks at: 'a' 33% 'b' 34% 'c' 33%
+            ```python
+            m = Machine(Kinds.ATTENTION, lookback=4, numbers_per_card=4, heads=2, letters="abc")
+            m.brain.explain("abc")
+            # → clue: 'abc'
+            # →   block 1, head 1, the last letter looks at: 'a' 34% 'b' 34% 'c' 32%
+            # →   block 1, head 2, the last letter looks at: 'a' 33% 'b' 34% 'c' 33%
+            ```
         """
         used = split_letters(clue)[-self.m.lookback:]
         _, _, back = self.forward(self.ids(clue))
@@ -345,14 +346,13 @@ class Brain:
             block, then head, then letter, then the shares over earlier letters
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, numbers_per_card=4, heads=2, letters="abc")
-            >>> _, _, back = m.brain.forward([0, 1])
-            >>> shares = m.brain.look_shares(back)
-            >>> len(shares), len(shares[0])
-            (1, 2)
-            >>> [[round(s, 2) for s in row] for row in shares[0][0]]
-            [[1.0], [0.5, 0.5]]
+            ```python
+            m = Machine(Kinds.ATTENTION, numbers_per_card=4, heads=2, letters="abc")
+            _, _, back = m.brain.forward([0, 1])
+            shares = m.brain.look_shares(back)
+            len(shares), len(shares[0])       # → (1, 2)
+            [[round(s, 2) for s in row] for row in shares[0][0]]    # → [[1.0], [0.5, 0.5]]
+            ```
         """
         return [back.shares]                # one look
 
@@ -367,13 +367,12 @@ class Brain:
             a dictionary
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> m = Machine(Kinds.ATTENTION, letters="abc")
-            >>> data = m.brain.state(memory=False)
-            >>> data["kind"], data["heads"], data["changes"]
-            ('attention', 4, 0)
-            >>> "memory" in data, "memory" in m.brain.state()
-            (False, True)
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="abc")
+            data = m.brain.state(memory=False)
+            data["kind"], data["heads"], data["changes"]    # → ('attention', 4, 0)
+            "memory" in data, "memory" in m.brain.state()    # → (False, True)
+            ```
         """
         data = {"kind": self.NAME, "context": self.m.lookback, "size": self.m.numbers_per_card,
                 "heads": self.m.heads, "blocks": self.m.blocks, "step": self.m.step, "seed": self.m.seed,
@@ -391,12 +390,12 @@ class Brain:
             data: what state() gave
 
         Example:
-            >>> from machine import Machine, Kinds
-            >>> first = Machine(Kinds.ATTENTION, letters="abc", seed=1)
-            >>> second = Machine(Kinds.ATTENTION, letters="abc", seed=2)
-            >>> second.brain.restore(first.brain.state())
-            >>> second.brain.scores("ab") == first.brain.scores("ab")
-            True
+            ```python
+            first = Machine(Kinds.ATTENTION, letters="abc", seed=1)
+            second = Machine(Kinds.ATTENTION, letters="abc", seed=2)
+            second.brain.restore(first.brain.state())
+            second.brain.scores("ab") == first.brain.scores("ab")    # → True
+            ```
         """
         for t, v in zip(self.tables, data["tables"]):
             t.v = [list(map(float, row)) for row in v]

@@ -16,11 +16,12 @@ def load_kind(kind: str) -> "Type[BrainKind]":
         the class that does that kind's work
 
     Example:
-        >>> from machine.kinds import load_kind
-        >>> load_kind("joined").DEFAULTS
-        {'lookback': 4, 'numbers_per_card': 8, 'cards_per_letter': 2, 'seed': 42}
-        >>> load_kind("counting").DEFAULTS
-        {'lookback': 1, 'seed': 42}
+        ```python
+        from machine.kinds import load_kind
+        load_kind("joined").DEFAULTS
+        # → {'lookback': 4, 'numbers_per_card': 8, 'cards_per_letter': 2, 'seed': 42}
+        load_kind("counting").DEFAULTS    # → {'lookback': 1, 'seed': 42}
+        ```
     """
     if kind not in KINDS:
         raise MachineError('There is no "%s" machine. Choose one of: %s' % (kind, ", ".join(KINDS)))
