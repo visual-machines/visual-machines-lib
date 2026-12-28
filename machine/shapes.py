@@ -46,5 +46,5 @@ Memory = TypedDict("Memory", {"m": List[Grid], "s": List[Grid], "picker": List[i
 SavedMachine = TypedDict("SavedMachine", {
     "id": str, "name": str, "about": str, "alphabet": Union[str, List[str]], "kind": str, "context": int,
     "pooling": str, "step": float, "clue": Grid, "answer": Grid, "rounds": int, "table": Mapping[str, Mapping[str, int]],
-    "shorter_clues": bool, "size": int, "heads": int, "blocks": int, "seed": int, "changes": int, "tables": List[Grid], "memory": Memory, "switches": Mapping[str, bool], "uses": int,
+    "layers": List[Grid], "bias": Vector, "shorter_clues": bool, "size": int, "heads": int, "blocks": int, "seed": int, "changes": int, "tables": List[Grid], "memory": Memory, "switches": Mapping[str, bool], "uses": int,
 }, total=False)

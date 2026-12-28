@@ -40,6 +40,19 @@ def _a(kind: str) -> str:
     return ("an " if kind[0] in "aeiou" else "a ") + kind
 
 
+def _extra_rows(letters: List[str], layers: List[Grid], bias: Optional[List[float]]) -> None:
+    """Print the cards of every layer, and the bias of every letter, if there are any."""
+    numbers = lambda card: " ".join("%7.3f" % (round(x, 3) + 0.0) for x in card)
+    for n, layer in enumerate(layers, 1):
+        print("layer %d" % n)
+        for place, card in enumerate(layer, 1):
+            print("  %-6d" % place, numbers(card))
+    if bias is not None:
+        print("bias")
+        for letter, number in zip(letters, bias):
+            print("  %-6r" % letter, numbers([number]))
+
+
 def _rows(letters: List[str], cards: Grid, answers: Grid) -> None:
     """Print one row for every letter: its card, or its clue card and its answer card side by side.
 
@@ -102,6 +115,9 @@ class Machine(Looking):
         uses: with blocks: go through the same blocks this many times (1). The machine keeps the same
             count of numbers, because every time uses the same ones
         normalise: with blocks: bring every list of numbers to a usual size before a step (True)
+        layers: joined and average: how many hidden layers sit between the pool and the answer cards (0).
+            Each layer has as many numbers as the pool and turns the ones below 0 into 0
+        bias: joined and average: True gives every letter one extra learned number, added to its score
         shorter_clues: counting only. When it has never seen a clue, it drops letters from the front of
             the clue until it finds one it has seen (at least one letter)
 
@@ -119,6 +135,13 @@ class Machine(Looking):
         fun = Machine(Kinds.COUNTING)
         fun.train("🐱🐶🎉🐱🐶🎉")
         fun.guess("🐶")                    # → '🎉'
+        ```
+
+        A joined machine with one hidden layer, and a bias for every letter:
+
+        ```python
+        print(Machine(Kinds.JOINED, layers=1, bias=True, letters=COURSE_LETTERS))
+        # → <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5, layers=1, bias=True | 2008 numbers | not trained yet>
         ```
 
         A counting machine that looks back 4 letters is stuck at a clue it never read, unless it may
@@ -148,14 +171,15 @@ class Machine(Looking):
                  step: Optional[float] = None, seed: Optional[int] = None, letters: Optional[str] = None,
                  shorter_clues: Optional[bool] = None, places: Optional[bool] = None, mask: Optional[bool] = None,
                  divide: Optional[bool] = None, think: Optional[bool] = None, zero_rule: Optional[bool] = None,
-                 add: Optional[bool] = None, normalise: Optional[bool] = None, uses: Optional[int] = None) -> None:
+                 add: Optional[bool] = None, normalise: Optional[bool] = None, uses: Optional[int] = None,
+                 layers: Optional[int] = None, bias: Optional[bool] = None) -> None:
         switches = dict(places=places, mask=mask, divide=divide, think=think, zero_rule=zero_rule, add=add,
                         normalise=normalise)
         # what you chose yourself, so that load can tell you if a saved machine does not fit it
         self._chosen = {name: value for name, value in (("kind", kind and str(kind)), ("lookback", lookback),
                         ("numbers_per_card", numbers_per_card), ("cards_per_letter", cards_per_letter),
                         ("heads", heads), ("blocks", blocks), ("step", step), ("seed", seed),
-                        ("shorter_clues", shorter_clues), ("uses", uses)) + tuple(switches.items()) if value is not None}
+                        ("shorter_clues", shorter_clues), ("uses", uses), ("layers", layers), ("bias", bias)) + tuple(switches.items()) if value is not None}
         kind = str(kind or Kinds.AVERAGE)    # Kinds.JOINED and "joined" are the same
         if kind.lower() in KINDS:
             kind = kind.lower()
@@ -186,6 +210,16 @@ class Machine(Looking):
             if not isinstance(shorter_clues, bool):
                 raise MachineError("shorter_clues is True or False, not %r." % (shorter_clues,))
         self.shorter_clues = bool(shorter_clues)
+        if layers is not None:
+            _whole("layers", layers, 0)
+        if bias is not None and not isinstance(bias, bool):
+            raise MachineError("bias is True or False, not %r." % (bias,))
+        for name, value in (("layers", layers), ("bias", bias)):
+            if value and kind in KINDS and kind not in ("average", "joined"):
+                raise MachineError("%s machine has no setting called %s. It works on the joined and average machines.%s"
+                                   % (_a(kind).capitalize(), name, " Use blocks= to make this one deeper."
+                                      if (kind, name) == ("transformer", "layers") else ""))
+        self.layers, self.bias = layers or 0, bool(bias)
         if kind in files.ready_made() and kind not in KINDS:
             raise MachineError('"%s" is a saved machine, not a kind. Use machine = Machine() and then '
                                'machine.load("%s").' % (kind, kind))
@@ -215,6 +249,7 @@ class Machine(Looking):
             setattr(self, name, value if value is not None else name in has)
         if self.step is None and kind in ("average", "joined"):     # one card learns with small steps
             self.step = 0.5 if (kind == "average" and self.cards_per_letter == 1) else 1.5
+            self.step /= max(1, self.layers)        # more layers change the scores more, so each step is smaller
         self.random = random.Random(self.seed)
         self.brain: "BrainKind" = Brain(self)
 
@@ -238,6 +273,10 @@ class Machine(Looking):
         if self.uses != 1:
             settings += ", uses=%d" % self.uses
         settings += "".join(", %s=False" % n for n in getattr(self.brain, "SWITCHES", ()) if not getattr(self, n))
+        if self.layers:
+            settings += ", layers=%d" % self.layers
+        if self.bias:
+            settings += ", bias=True"
         what = "counts" if self.kind == "counting" else "numbers"
         size = "%d %s" % (self.brain.size(), what) if self.letters else "no cards until it reads some text"
         return "<%s machine: %s | %s | %s>" % (self.kind, settings, size,
@@ -428,6 +467,63 @@ class Machine(Looking):
         self.cards_only("answer_card")
         return self.brain.answers[self._place(letter)]
 
+    def card_distance(self, first: str, second: str, card: str = "clue") -> float:
+        """How far apart two letters' cards are. A small number means that the cards are alike.
+
+        Take each number of the first card minus the same number of the second card, multiply each
+        difference by itself, add them all up, and take the square root. (average and joined machines)
+
+        Args:
+            first: one letter
+            second: another letter
+            card: "clue" or "answer"
+
+        Returns:
+            the distance, 0 or more
+
+        Example:
+            ```python
+            machine = Machine.load(Models.SANKOFA_8)
+            round(machine.card_distance(" ", "\\n"), 2)            # → 1.99
+            round(machine.card_distance("c", "m", "answer"), 2)    # → 3.35
+            ```
+        """
+        cards = self._cards_of(card, "card_distance")
+        a, b = cards[self._place(first)], cards[self._place(second)]
+        return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+
+    def closest_cards(self, how_many: Optional[int] = None, card: str = "clue") -> List[Tuple[str, str, float]]:
+        """Every pair of letters with the distance between their cards, the closest pair first.
+
+        Args:
+            how_many: how many pairs to give. Leave it out for all of them
+            card: "clue" or "answer"
+
+        Returns:
+            a list of (letter, letter, distance)
+
+        Example:
+            ```python
+            machine = Machine.load(Models.SANKOFA_8)
+            first, second, distance = machine.closest_cards(1)[0]
+            (first, second, round(distance, 2))    # → (' ', '\\n', 1.99)
+            len(machine.closest_cards())           # → 276
+            ```
+        """
+        cards = self._cards_of(card, "closest_cards")
+        if how_many is not None:
+            _whole("how_many", how_many, 0)
+        pairs = sorted((math.sqrt(sum((x - y) ** 2 for x, y in zip(cards[i], cards[j]))), i, j)
+                       for i in range(len(cards)) for j in range(i + 1, len(cards)))
+        return [(self.letters[i], self.letters[j], distance) for distance, i, j in pairs[:how_many]]
+
+    def _cards_of(self, card: str, what: str) -> List[List[float]]:
+        """The clue cards or the answer cards, for card_distance and closest_cards."""
+        self.cards_only(what)
+        if card not in ("clue", "answer"):
+            raise MachineError('card is "clue" or "answer", not %r.' % (card,))
+        return self.brain.cards if card == "clue" else self.brain.answers
+
     def pick_up_cards(self, clue: str) -> List[List[float]]:
         """The first step of a guess: one card for each letter of the clue.
 
@@ -477,6 +573,8 @@ class Machine(Looking):
     def score_all(self, pool: List[float]) -> List[float]:
         """The third step: give every letter a score against the pool.
 
+        On a machine with layers the pool goes through them first, and with a bias each letter's bias is added.
+
         Args:
             pool: from make_pool
 
@@ -491,8 +589,9 @@ class Machine(Looking):
         """
         if self.kind == "counting":
             raise MachineError("A counting machine has no cards, so no scores.")
-        answers = self.brain.answers if self.kind in ("average", "joined") else self.brain.answers.v
-        return [sum(map(operator.mul, card, pool)) for card in answers]
+        if self.kind in ("average", "joined"):
+            return self.brain.score_pool(pool)
+        return [sum(map(operator.mul, card, pool)) for card in self.brain.answers.v]
 
     def turn_into_shares(self, scores: List[float]) -> List[float]:
         """The fourth step: scores become shares that add up to 1. (Its real name is softmax.)
@@ -792,7 +891,8 @@ class Machine(Looking):
         """Print the numbers on every card, one row for each letter. (average and joined machines)
 
         With two cards for every letter, a row holds the clue card and then the answer card. On a joined
-        machine the answer card is longer, so it goes on the line under the clue card.
+        machine the answer card is longer, so it goes on the line under the clue card. Hidden layers and
+        biases come after the cards, if the machine has them.
 
         Example:
             ```python
@@ -805,6 +905,7 @@ class Machine(Looking):
         if not self.letters:
             raise MachineError("I have no cards yet. Train me first, or give me letters=.")
         _rows(self.letters, self.brain.cards, self.brain.answers)
+        _extra_rows(self.letters, self.brain.layers, self.brain.bias)
 
     def explain(self, clue: str, all_letters: bool = False) -> None:
         """Print the steps of one guess: the cards, the pool, the scores and shares.
@@ -847,16 +948,18 @@ class Machine(Looking):
         """
         self.check_clue(clue)
         self.brain.explain(clue)
+        bias = self.brain.bias if self.bias else None         # the scores have it in them already
+        note = lambda i: "" if bias is None else "   bias %7.3f" % (round(bias[i], 3) + 0.0)
         if self.kind != "counting" and all_letters:
             print("every letter, its score and its share:")
-            for letter, score, share in zip(self.letters, self.brain.scores(clue), self.brain.shares(clue)):
-                print("  %-6r score %10.4f   share %.4f" % (letter, round(score, 4) + 0.0, share))
+            for i, (letter, score, share) in enumerate(zip(self.letters, self.brain.scores(clue), self.brain.shares(clue))):
+                print("  %-6r score %10.4f   share %.4f" % (letter, round(score, 4) + 0.0, share) + note(i))
         elif self.kind != "counting":
             shares = self.brain.shares(clue)
             scores = self.brain.scores(clue)
             print("the biggest scores, and their shares:")
             for i in sorted(range(len(shares)), key=lambda i: -shares[i])[:4]:
-                print("  %-6r score %7.3f   share %5.1f%%" % (self.letters[i], scores[i], 100 * shares[i]))
+                print("  %-6r score %7.3f   share %5.1f%%" % (self.letters[i], scores[i], 100 * shares[i]) + note(i))
         print("guess:", repr(self.brain.guess(clue)))
 
     # --- learning ---
@@ -896,8 +999,7 @@ class Machine(Looking):
         self._check_questions([(clue, answer)])
         self.check_clue(clue, guessing=False)
         self.check_clue(answer, guessing=False)
-        clue_pile, answer_pile, _, _ = self.brain.find_blame(self.brain.groups([(clue, answer)]))
-        return Blame(self.letters, clue_pile, answer_pile, 1)
+        return self._blame([(clue, answer)])
 
     def add_up_blame(self, questions: Questions) -> "Blame":
         """The blame of many questions, added up. (every machine with cards)
@@ -917,8 +1019,12 @@ class Machine(Looking):
             return self._blame_look(questions)
         self.cards_only("add_up_blame")
         questions = self._check_questions(questions)
-        clue_pile, answer_pile, _, _ = self.brain.find_blame(self.brain.groups(questions))
-        return Blame(self.letters, clue_pile, answer_pile, len(questions))
+        return self._blame(questions)
+
+    def _blame(self, questions: Questions) -> "Blame":
+        layer_piles, bias_pile = self.brain.empty_piles()
+        clue_pile, answer_pile, _, _ = self.brain.find_blame(self.brain.groups(questions), layer_piles, bias_pile)
+        return Blame(self.letters, clue_pile, answer_pile, len(questions), layer_piles, bias_pile)
 
     def change_cards(self, blame: "Blame") -> None:
         """Move every number one step against its average blame, so the loss goes down.
@@ -939,7 +1045,7 @@ class Machine(Looking):
         self.cards_only("change_cards")
         if not isinstance(blame, Blame):
             raise MachineError("This blame is from another machine. Get it with find_blame or add_up_blame.")
-        self.brain.change(blame.cards, blame.answers, blame.count)
+        self.brain.change(blame.cards, blame.answers, blame.count, blame.layers, blame.bias)
         self.brain.rounds_done += 1
 
     def try_change(self, questions: Questions, letter: Union[str, int], number: int, change: float, card: str = "clue",
@@ -954,7 +1060,8 @@ class Machine(Looking):
             letter: whose card
             number: which number on the card, counting from 1 (1 is the first, as in card[0])
             change: how much to add, such as 0.01
-            card: "clue" or "answer". With one card per letter they are the same card
+            card: "clue" or "answer". With one card per letter they are the same card. "bias" is the
+            letter's one extra number, on a machine with bias=True
             grid: machines that look back: "ask", "label" or "content", to change a number of that grid.
                 Then letter is the row of the grid, counting from 1, and number is the column
             block: which block's grid, from 1
@@ -977,12 +1084,18 @@ class Machine(Looking):
                 raise MachineError("%s machine has no grids." % _a(self.kind).capitalize())
         questions = self._check_questions(questions)
         place = self._place(letter) if grid is None else None
-        if card not in ("clue", "answer"):
-            raise MachineError('card is "clue" or "answer", not %r.' % (card,))
+        if card not in ("clue", "answer") and not (card == "bias" and self.bias):
+            raise MachineError("This machine has no bias. Make it with bias=True." if card == "bias"
+                               else 'card is "clue" or "answer", not %r.' % (card,))
         if not isinstance(change, (int, float)) or isinstance(change, bool) or not math.isfinite(change):
             raise MachineError("change must be a number, not %r." % (change,))
         if grid is not None:
             numbers = self._grid_row(grid, block, letter)
+        elif card == "bias":
+            _whole("number", number, 1)
+            if number > 1:
+                raise MachineError("A letter has one bias, so number is 1.")
+            numbers, number = self.brain.bias, place + 1        # the biases are one list, a number for each letter
         else:
             cards = self.brain.cards if card == "clue" else self.brain.answers
             numbers = (cards.v if looks else cards)[place]
@@ -1246,12 +1359,13 @@ class Machine(Looking):
     def _check_numbers(self, questions: Questions) -> None:
         state = self.brain.state()
         tables = state.get("tables") or [t for t in (state.get("clue"), state.get("answer")) if t]
+        tables = tables + state.get("layers", []) + ([[state["bias"]]] if "bias" in state else [])
         if not all(math.isfinite(x) for table in tables for row in table for x in row):
             raise OverflowError
         if self.kind in ("average", "joined"):   # finite, but a score too big to raise e to would break guess
             for key, _ in self.brain.groups(questions):
                 pool = self.brain.make_pool([self.brain.cards[i] for i in key])
-                if any(abs(sum(map(operator.mul, card, pool))) > 700 for card in self.brain.answers):
+                if any(abs(score) > 700 for score in self.brain.score_pool(pool)):
                     raise OverflowError
 
     # --- saving ---
@@ -1369,7 +1483,8 @@ class Machine(Looking):
         settings = {"lookback": data["context"], "letters": data["alphabet"]}
         if kind in ("average", "joined"):
             settings.update(numbers_per_card=len(data["clue"][0]), step=data.get("step"),
-                            cards_per_letter=1 if data["answer"] is None else 2)
+                            cards_per_letter=1 if data["answer"] is None else 2,
+                            layers=len(data.get("layers", [])), bias="bias" in data)
             if "seed" in data:
                 settings.update(seed=data["seed"])
         elif kind == "counting":
@@ -1421,7 +1536,8 @@ class Blame:
         [round(x, 3) for x in blame.of("t")]    # → [0.076, 0.123]
         ```
     """
-    def __init__(self, letters: List[str], cards: Grid, answers: Grid, count: int) -> None:
+    def __init__(self, letters: List[str], cards: Grid, answers: Grid, count: int,
+                 layers: Optional[List[Grid]] = None, bias: Optional[List[float]] = None) -> None:
         """Keep the blame of the clue cards and the answer cards, and how many questions it came from.
 
         Args:
@@ -1429,6 +1545,8 @@ class Blame:
             cards: blame for the clue cards
             answers: blame for the answer cards
             count: how many questions
+            layers: blame for the hidden layers, added up like the others
+            bias: blame for the bias of each letter
 
         Example:
             ```python
@@ -1438,6 +1556,7 @@ class Blame:
             ```
         """
         self.letters, self.cards, self.answers, self.count = letters, cards, answers, count
+        self.layers, self.bias = layers or [], bias
 
     def __repr__(self) -> str:
         return "<blame for %d letters, from %d questions. Ask .of(letter)>" % (len(self.letters), self.count)
@@ -1477,10 +1596,54 @@ class Blame:
         """
         return self._average(self.answers, letter)
 
+    def of_bias(self, letter: str) -> float:
+        """The average blame of one letter's bias, on a machine with bias=True.
+
+        It is the letter's share, minus 1 for the right answer.
+
+        Args:
+            letter: one letter
+
+        Returns:
+            one number
+
+        Example:
+            ```python
+            machine = Machine(Kinds.JOINED, bias=True, letters=COURSE_LETTERS)
+            blame, share = machine.find_blame("the ", "c"), machine.shares("the ")["c"]
+            round(blame.of_bias("c"), 6) == round(share - 1, 6)    # → True
+            ```
+        """
+        if self.bias is None:
+            raise MachineError("This machine has no bias, so there is no blame for it. Make it with bias=True.")
+        return self._average([[g] for g in self.bias], letter)[0]
+
+    def of_layer(self, layer: int = 1) -> Grid:
+        """The average blame of the numbers in one hidden layer, on a machine with layers.
+
+        Args:
+            layer: which layer, counting from 1 (1 is the one next to the pool)
+
+        Returns:
+            a row of blame for each card of the layer
+
+        Example:
+            ```python
+            machine = Machine(Kinds.JOINED, layers=1, letters=COURSE_LETTERS)
+            rows = machine.find_blame("the ", "c").of_layer(1)
+            len(rows), len(rows[0])           # → (32, 32)
+            ```
+        """
+        _whole("layer", layer, 1)
+        if layer > len(self.layers):
+            raise MachineError("There is no layer %d. This machine has %d." % (layer, len(self.layers)))
+        return [[g / self.count for g in card] for card in self.layers[layer - 1]]
+
     def show(self) -> None:
         """Print the average blame of every number, one row for each letter, as show_cards prints the cards.
 
         With two cards for every letter, a row holds the blame of the clue card and then of the answer card.
+        The blame of hidden layers and biases comes after that, if the machine has them.
 
         Example:
             ```python
@@ -1492,6 +1655,8 @@ class Blame:
         cards = [self.of(letter) for letter in self.letters]
         answers = cards if self.answers is self.cards else [self.of_answer(letter) for letter in self.letters]
         _rows(self.letters, cards, answers)
+        _extra_rows(self.letters, [[[g / self.count for g in card] for card in layer] for layer in self.layers],
+                    None if self.bias is None else [g / self.count for g in self.bias])
 
     def _average(self, pile: Grid, letter: str) -> List[float]:
         """One letter's row of a pile, divided by the number of questions."""

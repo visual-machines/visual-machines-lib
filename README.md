@@ -19,6 +19,15 @@ A new machine takes its letters from your text. For the articles' exact numbers,
 
 Kinds: `counting`, `average`, `joined`, `attention`, `transformer`.
 
+## Hidden layers and bias
+
+The joined and average machines can have hidden layers and a bias. Both are off unless you ask.
+
+```python
+Machine(Kinds.JOINED, layers=1)          # one hidden layer between the pool and the answer cards
+Machine(Kinds.JOINED, bias=True)         # one extra learned number for each letter, added to its score
+```
+
 ## See inside a machine
 
 ```python

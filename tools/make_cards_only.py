@@ -48,6 +48,11 @@ EDITS["machine.py"] += [
     ('        if self.brain.TRAIN_WORD == "changes":\n            return self._change_look(blame)\n', ""),
     ('        if looks:\n            scores = self._scorer(keep)     # it also counts the multiplications\n', ""),
 ]
+EDITS["machine.py"] += [
+    ('''% (_a(kind).capitalize(), name, " Use blocks= to make this one deeper."
+                                      if (kind, name) == ("transformer", "layers") else ""))''', "% (_a(kind).capitalize(), name))"),
+    (" It works on the joined and average machines.%s", " It works on the joined and average machines."),
+]
 EDITS["files.py"] = [("Which of the five machines", "Which of the three machines"),
                      ('        kind_of({"kind": "transformer"})    # → \'transformer\'\n', '')]
 EDITS["__init__.py"] = [("the five kinds of machine", "the three kinds of machine"),
