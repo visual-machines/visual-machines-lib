@@ -65,13 +65,17 @@ decode(ids: List[int]) -> str
 ## `lookup`
 
 ```
-lookup() -> Dict[str, int]
+lookup(what: Union[str, int] = None) -> Union[str, int, Dict[str, int]]
 ```
 
-    The whole map from letters to IDs, as encode uses it.
+    Look up one letter or one ID. A letter gives its ID, and an ID gives its letter.
+    With nothing, it gives the whole map.
+
+    Args:
+        what: one letter (or one word, on a word machine), or one ID. Leave it out for the map
 
     Returns:
-        each letter (or word) with its ID
+        the ID, the letter, or every letter with its ID
 
 ## `answer_card`
 

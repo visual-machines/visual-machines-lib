@@ -17,7 +17,13 @@ class Encode(unittest.TestCase):
         self.assertEqual(machine.decode([0, 1, 2]), "ann had .")
 
     def test_lookup(self):
-        self.assertEqual(Machine(letters="abc").lookup(), {"a": 0, "b": 1, "c": 2})
+        machine = Machine(letters="abc")
+        self.assertEqual(machine.lookup(), {"a": 0, "b": 1, "c": 2})
+        self.assertEqual((machine.lookup("c"), machine.lookup(2), machine.lookup(0)), (2, "c", "a"))
+        words = Machine(letters=["ann", "had"])
+        self.assertEqual((words.lookup("had"), words.lookup(1)), (1, "had"))
+        for wrong in ("z", "ab", "", 3, -1, 1.5):
+            self.assertRaises(MachineError, machine.lookup, wrong)
 
     def test_empty(self):
         machine = Machine(letters="abc")

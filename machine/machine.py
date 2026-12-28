@@ -357,18 +357,29 @@ class Machine(Looking):
                                    % (i, len(self.letters), len(self.letters)))
         return self.join([self.letters[i] for i in ids])
 
-    def lookup(self) -> Dict[str, int]:
-        """The whole map from letters to IDs, as encode uses it.
+    def lookup(self, what: Union[str, int, None] = None) -> Union[str, int, Dict[str, int]]:
+        """Look up one letter or one ID. A letter gives its ID, and an ID gives its letter.
+        With nothing, it gives the whole map.
+
+        Args:
+            what: one letter (or one word, on a word machine), or one ID. Leave it out for the map
 
         Returns:
-            each letter (or word) with its ID
+            the ID, the letter, or every letter with its ID
 
         Example:
             ```python
-            Machine(letters="abc").lookup()    # → {'a': 0, 'b': 1, 'c': 2}
+            machine = Machine(letters="abc")
+            machine.lookup("c")    # → 2
+            machine.lookup(2)      # → 'c'
+            machine.lookup()       # → {'a': 0, 'b': 1, 'c': 2}
             ```
         """
-        return {symbol: i for i, symbol in enumerate(self.letters)}
+        if what is None:
+            return {symbol: i for i, symbol in enumerate(self.letters)}
+        if isinstance(what, str):
+            return self._place(what)
+        return self.decode([what])
 
     def _words(self) -> bool:
         """Is this a word machine? It is when any symbol is more than one letter."""
