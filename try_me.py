@@ -20,6 +20,7 @@ print("it writes:", machine.write("the ", 60, temperature=0.5))
 
 print("\n4. Inside one guess")
 machine.explain("the ")
+# This one writes nonsense: an average machine cannot see the order of letters. Compare it with step 6.
 
 print("\n5. The counting machine")
 counting = Machine(Kinds.COUNTING)

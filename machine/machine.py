@@ -114,7 +114,8 @@ class Machine:
         if self.step is not None and "step" not in self.brain.DEFAULTS:
             settings += ", step=%s" % self.step
         what = "counts" if self.kind == "counting" else "numbers"
-        return "<%s machine: %s | %d %s | %s>" % (self.kind, settings, self.brain.size(), what,
+        size = "%d %s" % (self.brain.size(), what) if self.letters else "no cards until it reads some text"
+        return "<%s machine: %s | %s | %s>" % (self.kind, settings, size,
                                                   "trained" if self.brain.trained() else "not trained yet")
 
     # --- the text ---
