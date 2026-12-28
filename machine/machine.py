@@ -255,7 +255,7 @@ class Machine:
                 raise MachineError("I have no card for %r. Train on text that has it. I know these letters: %r" % (ch, "".join(self.letters)))
         if guessing and not self.brain.trained() and not self._warned:
             if self.kind != "counting":
-                print("(not trained yet, so this is a random guess)")
+                print("(not trained yet, so these numbers are random)")
                 self._warned = True
 
     def cards_only(self, what: str) -> None:
@@ -509,6 +509,12 @@ class Machine:
     def average_loss(self, questions: Questions) -> float:
         """The loss averaged over many questions. Training makes it go down.
 
+        A counting machine stops at a clue it never read, and a letter it never saw after a clue gives a
+        very large loss (about 100). Use count_right to check one on new text.
+
+        A counting machine stops at a clue it never read, and a letter it never saw after a clue gives a
+        very large loss (about 100). Use count_right to check one on new text.
+
         Args:
             questions: pairs of (clue, answer), from generate_questions
 
@@ -746,10 +752,10 @@ class Machine:
         check_text(text)
         word = self.brain.TRAIN_WORD
         if rounds is not None and word != "rounds":
-            raise MachineError("A %s machine has no rounds. %s" % (self.kind,
+            raise MachineError("%s machine has no rounds. %s" % (_a(self.kind).capitalize(),
                                "Use changes=: each change reads 32 pieces of the text." if word else "It counts the text once."))
         if changes is not None and word != "changes":
-            raise MachineError("A %s machine does not take changes=. %s" % (self.kind,
+            raise MachineError("%s machine does not take changes=. %s" % (_a(self.kind).capitalize(),
                                "Use rounds=: each round reads every question." if word else "It counts the text once."))
         if rounds is not None:
             _whole("rounds", rounds, 0)

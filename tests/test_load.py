@@ -40,10 +40,10 @@ class Loading(unittest.TestCase):
     def test_a_refused_load_changes_nothing(self):
         for kind, model in ((Kinds.TRANSFORMER, Models.SANKOFA_8), (Kinds.AVERAGE, Models.SANKOFA_TRANSFORMER)):
             machine = Machine(kind)
-            before = repr(machine)
+            before = (repr(machine), list(machine.letters), repr(machine.brain.state()))
             with self.assertRaisesRegex(MachineError, "You made a machine with kind"):
                 machine.load(model)
-            self.assertEqual(repr(machine), before)
+            self.assertEqual((repr(machine), list(machine.letters), repr(machine.brain.state())), before)
 
     def test_mix_ups_say_what_to_do(self):
         for words, call in (("is a kind of machine", lambda: Machine().load(Kinds.AVERAGE)),
