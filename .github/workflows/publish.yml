@@ -1,0 +1,47 @@
+name: Publish to PyPI
+# Runs only when somebody presses "Run workflow". A push never publishes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test the whole library
+        run: python -m unittest discover -s tests
+      - name: Make the three-kinds package
+        run: |
+          python tools/make_public_package.py "$RUNNER_TEMP/public"
+          pip install build
+          python -m build "$RUNNER_TEMP/public" --outdir dist
+      - name: Check that nothing private got in
+        run: python tools/check_package.py dist
+      - name: Try it as a reader would
+        run: |
+          pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          python -c "from machine import *; assert load(Models.SANKOFA_8).guess('the ') == 'c'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write          # PyPI trusts this workflow, so no token is stored
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
