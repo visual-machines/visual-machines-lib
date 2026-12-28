@@ -32,6 +32,9 @@ class Models(str, Enum):
     SANKOFA_TRANSFORMER = "sankofa-transformer"
     """A trained transformer: 2 blocks, 500 changes. Looks back 8 letters."""
 
+    SANKOFA_ANSWERS = "sankofa-answers"
+    """A transformer that reads who had which dish, and answers about one friend: 2 blocks, 12 words."""
+
     WORKSHEET_ONE_CARD = "worksheet-one-card"
     """Tiny and untrained, for working out by hand: letters 'the cd' only, one card each."""
 

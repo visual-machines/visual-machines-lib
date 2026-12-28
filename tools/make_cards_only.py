@@ -2,14 +2,16 @@
 import json, pathlib, sys
 
 source, out, packed = map(pathlib.Path, sys.argv[1:])
-LEAVE_OUT = {"looking.py", "kinds/attention.py", "kinds/transformer.py", "ready/sankofa-transformer.json"}
+LEAVE_OUT = {"looking.py", "kinds/attention.py", "kinds/transformer.py", "ready/sankofa-transformer.json",
+             "ready/sankofa-answers.json"}
 EDITS = {
     "kinds/__init__.py": [('KINDS = ("counting", "average", "joined", "attention", "transformer")',
                            'KINDS = ("counting", "average", "joined")')],
     "kind_names.py": [('    ATTENTION = "attention"\n    """Every letter chooses how much to take from the letters before it."""\n\n', ''),
                       ('    TRANSFORMER = "transformer"\n    """Attention and a little thinking, stacked in blocks. The strongest, and the slowest to train."""\n\n', ''),
                       ("five kinds", "three kinds")],
-    "models.py": [('    SANKOFA_TRANSFORMER = "sankofa-transformer"\n    """A trained transformer: 2 blocks, 500 changes. Looks back 8 letters."""\n\n', '')],
+    "models.py": [('    SANKOFA_TRANSFORMER = "sankofa-transformer"\n    """A trained transformer: 2 blocks, 500 changes. Looks back 8 letters."""\n\n', ''),
+                    ('    SANKOFA_ANSWERS = "sankofa-answers"\n    """A transformer that reads who had which dish, and answers about one friend: 2 blocks, 12 words."""\n\n', '')],
 }
 # Help-text examples that need a machine the copy does not have.
 EDITS["machine.py"] = [

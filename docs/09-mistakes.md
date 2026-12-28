@@ -45,7 +45,7 @@ Machine(Kinds.TRANSFORMER).train("the cat sat on the mat.", rounds=5)
 
 ```python
 load("sankofa")
-# → error: There is no saved machine "sankofa". Ready-made ones: no-order-8, one-card-2, sankofa-8, sankofa-8-untrained, sankofa-transformer, worksheet-one-card, worksheet-two-cards
+# → error: There is no saved machine "sankofa". Ready-made ones: no-order-8, one-card-2, sankofa-8, sankofa-8-untrained, sankofa-answers, sankofa-transformer, worksheet-one-card, worksheet-two-cards
 ```
 
 ## What we did
