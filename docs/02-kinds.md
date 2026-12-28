@@ -55,12 +55,45 @@ helped.guess("at c")              # → 'a'
 strict.guess("at c")              # → error: I have never seen this clue...
 ```
 
+## Hidden layers and bias
+
+The joined and average machines take two more settings. Both are off unless you ask for them.
+
+```python
+plain = Machine(Kinds.JOINED, letters=COURSE_LETTERS)
+layered = Machine(Kinds.JOINED, layers=1, letters=COURSE_LETTERS)
+biased = Machine(Kinds.JOINED, bias=True, letters=COURSE_LETTERS)
+print(layered)
+# → <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5, layers=1 | 1984 numbers | not trained yet>
+```
+
+A **hidden layer** sits between the pool and the answer cards. It is a pile of cards that belong to no letter. Each of them scores the pool, a score below 0 becomes 0, and the scores that come out are what the answer cards read. The layer has as many cards as the pool has numbers, so there is no size to choose. With more than one layer the usual step is divided by how many there are, because deep machines go wrong with big steps.
+
+A **bias** is one extra learned number for each letter, added to its score whatever the clue is. It starts at 0.
+
+    score = (letter's card × the numbers that came out of the last layer, added up) + the letter's bias
+
+The blame reaches these numbers too, and `train`, `save` and `load` take care of them.
+
+```python
+text = read_text("data.txt")
+questions = plain.generate_questions(text)
+for machine in (plain, layered, biased):
+    machine.train(text, rounds=100, show=False)
+    print(machine.count_right(questions), "of", len(questions))
+# → 307 of 405
+# → 353 of 405
+# → 304 of 405
+```
+
+The layer learns the text in fewer rounds. That is not the same as knowing more about new text: trained on the first 300 letters of `data.txt` for 100 rounds, with 8 different seeds, the machine with a layer got 58.5% of the rest right and the one without got 58.3%. The bias made next to no difference.
+
 ## The catch
 
 A stronger kind is not always the better choice. The transformer takes far longer to train, and on a very small text it can learn the text by heart without learning anything useful about new text.
 
 ## What we did
 
-We met the five kinds, saw that only some of them keep the order of letters, and changed two settings.
+We met the five kinds, saw that only some of them keep the order of letters, changed the settings, and added a hidden layer and a bias.
 
 Next: [reading text](03-reading-text.md).

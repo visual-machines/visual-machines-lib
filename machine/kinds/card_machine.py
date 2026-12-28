@@ -1,6 +1,6 @@
 """What the average and joined machines share."""
 
-from typing import List, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 from ..shapes import Grid, Group, Question, SavedMachine, Say, Vector
 from typing import TYPE_CHECKING
 
@@ -8,9 +8,10 @@ if TYPE_CHECKING:
     from ..machine import Machine
 
 from collections import Counter
-from ..blame import add_up_blame, how_wrong
+from ..blame import add_up_blame, empty_pile, how_wrong
 from ..cards import make_cards, new_card_random, score_all
 from ..errors import MachineError
+from ..layers import go_through, make_layers
 from ..learn import change_cards
 from ..shares import turn_into_shares, biggest
 
@@ -50,6 +51,8 @@ class CardBrain:
             self.answers = self.cards                   # one card does both jobs
         else:
             raise MachineError("A joined machine needs two cards for every letter: cards_per_letter=2.")
+        self.layers = make_layers(m.random, m.layers, self.width())     # made last, so the cards are the same without them
+        self.bias: Optional[Vector] = [0.0] * len(m.letters) if m.bias else None
 
     def trained(self) -> bool:
         """Has it learned anything yet?
@@ -87,6 +90,8 @@ class CardBrain:
             self.cards += make_cards(r, 1, self.m.numbers_per_card)
             if not one:
                 self.answers += make_cards(r, 1, self.width())
+            if self.bias is not None:
+                self.bias.append(0.0)
 
     def ids(self, clue: str) -> List[int]:
         """The places of the clue's letters in the list of letters.
@@ -139,7 +144,42 @@ class CardBrain:
             len(scores), round(max(scores), 3)    # → (24, 7.447)
             ```
         """
-        return score_all(self.answers, self.pool(clue))
+        return self.score_pool(self.pool(clue))
+
+    def score_pool(self, pool: Vector) -> Vector:
+        """A score for every letter against this pool: through the layers, against the answer cards, plus the bias.
+
+        Args:
+            pool: from pool or make_pool
+
+        Returns:
+            one score for each letter
+
+        Example:
+            ```python
+            m = Machine(Kinds.JOINED, layers=1, bias=True, letters=COURSE_LETTERS)
+            m.brain.score_pool(m.brain.pool("the ")) == m.brain.scores("the ")    # → True
+            ```
+        """
+        return self.add_bias(score_all(self.answers, go_through(self.layers, pool)[-1]))
+
+    def add_bias(self, scores: Vector) -> Vector:
+        """Add each letter's bias to its score. Without bias, the scores stay as they are.
+
+        Args:
+            scores: one for each letter
+
+        Returns:
+            the scores
+
+        Example:
+            ```python
+            m = Machine(Kinds.AVERAGE, letters="ab", bias=True)
+            m.brain.bias = [0.5, -1.0]
+            m.brain.add_bias([2.0, 2.0])      # → [2.5, 1.0]
+            ```
+        """
+        return scores if self.bias is None else [s + b for s, b in zip(scores, self.bias)]
 
     def shares(self, clue: str) -> Vector:
         """The scores turned into shares that add up to 1.
@@ -197,11 +237,29 @@ class CardBrain:
             groups.setdefault(key, Counter())[self.m.letters.index(answer)] += 1
         return list(groups.items())
 
-    def find_blame(self, groups: List[Group]) -> Tuple[Grid, Grid, float, int]:
+    def empty_piles(self) -> Tuple[List[Grid], Optional[Vector]]:
+        """Zeros to add the blame of the layers and the bias into.
+
+        Returns:
+            a pile for each layer, and a list for the bias (None without bias)
+
+        Example:
+            ```python
+            m = Machine(Kinds.JOINED, letters="ab", layers=1, bias=True)
+            layer_piles, bias_pile = m.brain.empty_piles()
+            len(layer_piles), len(layer_piles[0]), bias_pile    # → (1, 32, [0.0, 0.0])
+            Machine(Kinds.JOINED, letters="ab").brain.empty_piles()    # → ([], None)
+            ```
+        """
+        return [empty_pile(layer) for layer in self.layers], None if self.bias is None else [0.0] * len(self.bias)
+
+    def find_blame(self, groups: List[Group], layer_piles: Optional[List[Grid]] = None,
+                   bias_pile: Optional[Vector] = None) -> Tuple[Grid, Grid, float, int]:
         """The blame for every card, over all the groups.
 
         Args:
             groups: what groups() gives
+            layer_piles, bias_pile: from empty_piles, to add the blame of the layers and the bias into
 
         Returns:
             blame for the clue cards, blame for the answer cards, total loss, number right
@@ -214,15 +272,17 @@ class CardBrain:
             round(loss / len(questions), 3), right    # → (3.149, 0)
             ```
         """
-        return add_up_blame(self, self.cards, self.answers, groups)
+        return add_up_blame(self, self.cards, self.answers, groups, layer_piles, bias_pile)
 
-    def change(self, clue_pile: Grid, answer_pile: Grid, count: int) -> None:
+    def change(self, clue_pile: Grid, answer_pile: Grid, count: int, layer_piles: Sequence[Grid] = (),
+               bias_pile: Optional[Vector] = None) -> None:
         """Move every number one step against its blame.
 
         Args:
             clue_pile: blame for the clue cards
             answer_pile: blame for the answer cards
             count: how many questions the blame was added over
+            layer_piles, bias_pile: blame for the layers and the bias, if it has them
 
         Example:
             ```python
@@ -238,6 +298,12 @@ class CardBrain:
         change_cards(self.cards, clue_pile, self.m.step, count)
         if not one:
             change_cards(self.answers, answer_pile, self.m.step, count)
+        for layer, pile in zip(self.layers, layer_piles):
+            change_cards(layer, pile, self.m.step, count)
+        if self.bias is not None and bias_pile is not None:
+            row = [self.bias]                       # one row of numbers, changed like a card
+            change_cards(row, [bias_pile], self.m.step, count)
+            self.bias = row[0]
 
     def train(self, questions: List[Question], rounds: int, say: Say) -> None:
         """Do many rounds of: find the blame, change the cards. machine.train calls this.
@@ -259,9 +325,10 @@ class CardBrain:
         """
         groups = self.groups(questions)
         for r in range(1, rounds + 1):
-            clue_pile, answer_pile, loss, _ = self.find_blame(groups)
+            layer_piles, bias_pile = self.empty_piles()
+            clue_pile, answer_pile, loss, _ = self.find_blame(groups, layer_piles, bias_pile)
             say(r, rounds, loss / len(questions))
-            self.change(clue_pile, answer_pile, len(questions))
+            self.change(clue_pile, answer_pile, len(questions), layer_piles, bias_pile)
             self.rounds_done += 1
 
     def size(self) -> int:
@@ -274,13 +341,14 @@ class CardBrain:
             ```python
             Machine(Kinds.AVERAGE, letters=COURSE_LETTERS).brain.size()    # → 48
             Machine(Kinds.JOINED, letters=COURSE_LETTERS).brain.size()    # → 960
+            Machine(Kinds.JOINED, letters=COURSE_LETTERS, layers=1, bias=True).brain.size()    # → 2008
             ```
         """
-        tables = [self.cards] + ([] if self.answers is self.cards else [self.answers])
-        return sum(len(card) for table in tables for card in table)
+        tables = [self.cards] + ([] if self.answers is self.cards else [self.answers]) + self.layers
+        return sum(len(card) for table in tables for card in table) + len(self.bias or [])
 
     def explain(self, clue: str) -> None:
-        """Print the cards of the clue and the pool they make.
+        """Print the cards of the clue, the pool they make, and what comes out of each layer.
 
         Args:
             clue: some letters
@@ -302,7 +370,10 @@ class CardBrain:
         print("clue:", repr("".join(used)))
         for ch, i in zip(used, self.ids(clue)):
             print("  card of %r: %s" % (ch, numbers(self.cards[i])))
-        print("pool (%s):" % self.POOLED, numbers(self.pool(clue)))
+        pool = self.pool(clue)
+        print("pool (%s):" % self.POOLED, numbers(pool))
+        for n, out in enumerate(go_through(self.layers, pool)[1:], 1):
+            print("layer %d (%d scores, %d of them below 0 and turned into 0):" % (n, len(out), sum(not x for x in out)), numbers(out))
 
     def state(self) -> SavedMachine:
         """Everything needed to save the machine.
@@ -318,9 +389,14 @@ class CardBrain:
             data["pooling"], data["rounds"]    # → ('average', 0)
             ```
         """
-        return {"context": self.m.lookback, "pooling": self.POOLING, "step": self.m.step,
+        data = {"context": self.m.lookback, "pooling": self.POOLING, "step": self.m.step,
                 "clue": self.cards, "answer": None if self.answers is self.cards else self.answers,
                 "rounds": self.rounds_done, "seed": self.m.seed}
+        if self.layers:                         # only when it has them, so that other files stay as they were
+            data["layers"] = self.layers
+        if self.bias is not None:
+            data["bias"] = self.bias
+        return data
 
     def restore(self, data: SavedMachine) -> None:
         """Put saved numbers back into the cards.
@@ -339,4 +415,6 @@ class CardBrain:
         """
         self.cards = [list(map(float, row)) for row in data["clue"]]
         self.answers = self.cards if data["answer"] is None else [list(map(float, row)) for row in data["answer"]]
+        self.layers = [[list(map(float, card)) for card in layer] for layer in data.get("layers", [])]
+        self.bias = list(map(float, data["bias"])) if "bias" in data else None
         self.rounds_done = data.get("rounds", 1)

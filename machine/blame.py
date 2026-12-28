@@ -1,6 +1,6 @@
 """How wrong were we, and which numbers are to blame?"""
 
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 from .shapes import Grid, Group, Vector
 from typing import TYPE_CHECKING
 
@@ -9,6 +9,7 @@ if TYPE_CHECKING:
 
 import math, operator
 from .cards import score_all
+from .layers import go_back, go_through
 from .shares import turn_into_shares, biggest
 
 def how_wrong(shares: Vector, right: int) -> float:
@@ -48,7 +49,8 @@ def empty_pile(cards: Grid) -> Grid:
     """
     return [[0.0] * len(card) for card in cards]
 
-def add_up_blame(kind: "CardBrain", clue_cards: Grid, answer_cards: Grid, groups: List[Group]) -> Tuple[Grid, Grid, float, int]:
+def add_up_blame(kind: "CardBrain", clue_cards: Grid, answer_cards: Grid, groups: List[Group],
+                 layer_piles: Optional[List[Grid]] = None, bias_pile: Optional[Vector] = None) -> Tuple[Grid, Grid, float, int]:
     """Ask every question, and add up how much each number on each card is to blame for the mistakes.
     It also adds up the loss and counts the right guesses. No card is changed here.
 
@@ -57,6 +59,8 @@ def add_up_blame(kind: "CardBrain", clue_cards: Grid, answer_cards: Grid, groups
         clue_cards: the cards read for clues
         answer_cards: the cards scored for answers (the same list on a one-card machine)
         groups: what machine.brain.groups(questions) gives
+        layer_piles: zeros in the shape of the layers; their blame is added in here (see brain.empty_piles)
+        bias_pile: a zero for each letter; the blame of the bias is added in here
 
     Returns:
         blame for the clue cards, blame for the answer cards, total loss, number right
@@ -77,15 +81,19 @@ def add_up_blame(kind: "CardBrain", clue_cards: Grid, answer_cards: Grid, groups
     for ids, answers in groups:
         n = sum(answers.values())
         pool = kind.make_pool([clue_cards[i] for i in ids])
-        shares = turn_into_shares(score_all(answer_cards, pool))
+        steps = go_through(kind.layers, pool)           # without layers this is only the pool
+        shares = turn_into_shares(kind.add_bias(score_all(answer_cards, steps[-1])))
         for answer, count in answers.items():
             loss += count * how_wrong(shares, answer)
         right += answers.get(biggest(shares), 0)
         # each letter's share, and take away 1 for every time it was the right answer
         blame = [shares[j] * n - answers.get(j, 0) for j in range(len(shares))]
         pool_blame = [sum(map(operator.mul, blame, column)) for column in zip(*answer_cards)]
+        pool_blame = go_back(kind.layers, steps, pool_blame, layer_piles)
+        if bias_pile is not None:                       # the bias is added to the score as it is
+            bias_pile[:] = [x + b for x, b in zip(bias_pile, blame)]
         for j, b in enumerate(blame):                   # Way 1: the card as an answer
-            answer_pile[j] = [x + b * y for x, y in zip(answer_pile[j], pool)]
+            answer_pile[j] = [x + b * y for x, y in zip(answer_pile[j], steps[-1])]
         for place, i in enumerate(ids):                 # Way 2: the card as part of the clue
             mine = kind.send_back(pool_blame, place, len(ids))
             clue_pile[i] = [x + y for x, y in zip(clue_pile[i], mine)]

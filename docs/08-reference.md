@@ -70,7 +70,8 @@ show_cards() -> None
     Print the numbers on every card, one row for each letter. (average and joined machines)
 
     With two cards for every letter, a row holds the clue card and then the answer card. On a joined
-    machine the answer card is longer, so it goes on the line under the clue card.
+    machine the answer card is longer, so it goes on the line under the clue card. Hidden layers and
+    biases come after the cards, if the machine has them.
 
 ## `make_pool`
 
@@ -93,6 +94,8 @@ score_all(pool: List[float]) -> List[float]
 ```
 
     The third step: give every letter a score against the pool.
+
+    On a machine with layers the pool goes through them first, and with a bias each letter's bias is added.
 
     Args:
         pool: from make_pool
@@ -296,6 +299,38 @@ of_answer(letter: str) -> List[float]
     Returns:
         one blame for each number on the card
 
+## `Blame.of_bias`
+
+```
+of_bias(letter: str) -> float
+```
+
+    The average blame of one letter's bias, on a machine with bias=True.
+
+    It is the letter's share, minus 1 for the right answer.
+    A Blame is what `find_blame` and `add_up_blame` give back.
+
+    Args:
+        letter: one letter
+
+    Returns:
+        one number
+
+## `Blame.of_layer`
+
+```
+of_layer(layer: int = 1) -> List[List[float]]
+```
+
+    The average blame of the numbers in one hidden layer, on a machine with layers.
+    A Blame is what `find_blame` and `add_up_blame` give back.
+
+    Args:
+        layer: which layer, counting from 1 (1 is the one next to the pool)
+
+    Returns:
+        a row of blame for each card of the layer
+
 ## `Blame.show`
 
 ```
@@ -306,6 +341,7 @@ show() -> None
     A Blame is what `find_blame` and `add_up_blame` give back.
 
     With two cards for every letter, a row holds the blame of the clue card and then of the answer card.
+    The blame of hidden layers and biases comes after that, if the machine has them.
 
 ## `add_up_blame`
 
@@ -348,7 +384,8 @@ try_change(questions: List[Tuple[str, str]], letter: str, number: int, change: f
         letter: whose card
         number: which number on the card, counting from 1 (1 is the first, as in card[0])
         change: how much to add, such as 0.01
-        card: "clue" or "answer". With one card per letter they are the same card
+        card: "clue" or "answer". With one card per letter they are the same card. "bias" is the
+            letter's one extra number, on a machine with bias=True
 
     Returns:
         the average loss with the change, minus the average loss without it
