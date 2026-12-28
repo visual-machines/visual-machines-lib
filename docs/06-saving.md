@@ -1,0 +1,43 @@
+# Saving and loading
+
+Training takes time, so save a machine and load it later. A plain name such as `"mine"` saves into a folder called `saved` where you are. A path ending in `.json` saves exactly there.
+
+```python
+>>> import tempfile
+>>> from machine import *
+>>> folder = tempfile.mkdtemp()
+>>> machine = Machine()
+>>> machine.train("the cat sat. " * 5, rounds=20, show=False)
+>>> path = machine.save(folder + "/mine.json")
+>>> again = load(folder + "/mine.json")
+>>> again.guess("the ") == machine.guess("the ")
+True
+
+```
+
+## Ready-made machines
+
+```python
+>>> for model in Models:
+...     print(model)
+sankofa-8
+sankofa-8-untrained
+no-order-8
+one-card-2
+transformer
+worksheet-one-card
+worksheet-two-cards
+
+```
+
+`Models.SANKOFA_8` is the one to start with. `Models.SANKOFA_8_UNTRAINED` is the same machine before it learned anything, so you can train it yourself and compare.
+
+## The catch
+
+A saved machine only knows the letters and the text it was trained on. Training it again on new text moves its numbers, so it can get worse at the old text. Save under a new name if you want to keep the old one.
+
+## What we did
+
+We saved a machine, loaded it again, and listed the ready-made ones.
+
+Next: [inside one guess](07-inside.md).

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "visual-machines"
+version = "0.1.0"
+description = "Small language models you can open up, for the LLM from scratch course"
+readme = "README.md"
+requires-python = ">=3.9"
+
+[tool.setuptools]
+packages = ["machine", "machine.kinds", "machine.parts"]
+
+[tool.setuptools.package-data]
+machine = ["data/*.txt", "ready/*.json", "py.typed"]

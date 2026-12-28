@@ -1,0 +1,330 @@
+# Every call
+
+The calls below are on a machine you made or loaded (`read_text` and `generate_questions` are also usable on their own). In your editor, hover over a name to read the same text with examples.
+
+## `read_text`
+
+```
+read_text(name: str) -> str
+```
+
+    Read your own file, or one that comes with the library.
+
+    Args:
+        name: a path, or 'data.txt' (small) or 'big.txt'
+
+    Returns:
+        the whole text
+
+## `generate_questions`
+
+```
+generate_questions(text: str) -> List[Tuple[str, str]]
+```
+
+    Cut text into practice questions, using this machine's lookback. The next letter is the answer; then slide along by one.
+
+    This is what train does for you before it learns. A text of 100 letters with lookback 4 gives 96
+    questions. A new machine also takes its letters from the text here.
+
+    Args:
+        text: any string, at least lookback + 1 letters
+
+    Returns:
+        a list of (clue, answer) pairs
+
+## `pick_up_cards`
+
+```
+pick_up_cards(clue: str) -> List[List[float]]
+```
+
+    The first step of a guess: one card for each letter of the clue.
+
+    Args:
+        clue: the letters to go on from, such as 'the '
+
+    Returns:
+        a list of cards, each a list of numbers
+
+## `make_pool`
+
+```
+make_pool(clue: str) -> List[float]
+```
+
+    The second step: turn the clue's cards into one list of numbers. 'average' averages them, 'joined' puts them in a row.
+
+    Args:
+        clue: the letters to go on from, such as 'the '
+
+    Returns:
+        the pool
+
+## `score_all`
+
+```
+score_all(pool: List[float]) -> List[float]
+```
+
+    The third step: give every letter a score against the pool.
+
+    Args:
+        pool: from make_pool
+
+    Returns:
+        one score for each letter
+
+## `turn_into_shares`
+
+```
+turn_into_shares(scores: List[float]) -> List[float]
+```
+
+    The fourth step: scores become shares that add up to 1. (Its real name is softmax.)
+
+    Args:
+        scores: any list of numbers
+
+    Returns:
+        the shares
+
+## `shares`
+
+```
+shares(clue: str) -> Dict[str, float]
+```
+
+    How sure the machine is about every letter.
+
+    Use this to see how sure the machine is, not only what it would pick.
+
+    Args:
+        clue: the letters to go on from, such as 'the '
+
+    Returns:
+        a share for each letter; together they make 1
+
+## `guess`
+
+```
+guess(clue: str) -> str
+```
+
+    Guess the next letter: the one with the biggest share.
+
+    Only the last few letters of the clue are read: as many as lookback. A guess never changes the
+    machine. The same clue always gets the same guess. An untrained machine still answers, at random.
+
+    Args:
+        clue: the letters to go on from, such as 'the '
+
+    Returns:
+        one letter
+
+## `write`
+
+```
+write(start: str, length: int = 50, temperature: Optional[float] = None, seed: int = 7) -> str
+```
+
+    Write on: guess a letter, add it, guess again.
+
+    It is guess, over and over. Without a temperature it always takes the biggest share, which often
+    goes round in circles. A temperature picks by chance, using the shares: low values stay close to
+    the biggest, high values take more risks. The same seed gives the same text again.
+
+    Args:
+        start: the letters to start from
+        length: how many letters to add
+        temperature: leave it out to always take the biggest share; 0.5 is careful, 2 is wild
+        seed: only matters when you give a temperature. Picking by chance needs dice, and the seed
+            says which rolls you get (7 unless you change it). Same seed: the same text every run.
+            Another seed: another text from the same machine.
+
+    Returns:
+        the start and what was written
+
+## `how_wrong`
+
+```
+how_wrong(clue: str, answer: str) -> float
+```
+
+    The loss for one question: small when the right letter got a big share.
+
+    Args:
+        clue: the letters to go on from, such as 'the '
+        answer: the right next letter
+
+    Returns:
+        the loss
+
+## `average_loss`
+
+```
+average_loss(questions: List[Tuple[str, str]]) -> float
+```
+
+    The loss averaged over many questions. Training makes it go down.
+
+    Args:
+        questions: pairs of (clue, answer), from generate_questions
+
+    Returns:
+        the average loss
+
+## `count_right`
+
+```
+count_right(questions: List[Tuple[str, str]]) -> int
+```
+
+    How many questions the guess gets right. Test on text kept away from training too.
+
+    Right on text it trained on can be memory, not learning. Keep some text away and test on that.
+
+    Args:
+        questions: pairs of (clue, answer), from generate_questions
+
+    Returns:
+        a whole number
+
+## `explain`
+
+```
+explain(clue: str) -> None
+```
+
+    Print the steps of one guess: the cards, the pool, the biggest scores and shares.
+
+    Nothing is changed. It is the quickest way to see why the machine guesses what it does.
+
+    Args:
+        clue: the letters to go on from, such as 'the '
+
+## `find_blame`
+
+```
+find_blame(clue: str, answer: str) -> Blame
+```
+
+    Which numbers are to blame for a wrong guess? (average and joined machines)
+
+    The blame says which way each number should move, and how much: a positive blame means make the
+    number smaller. change_cards then moves them. A counting machine has no cards, so no blame.
+
+    Args:
+        clue: the letters to go on from, such as 'the '
+        answer: the right next letter
+
+    Returns:
+        a Blame: the blame of every number on every card
+
+## `add_up_blame`
+
+```
+add_up_blame(questions: List[Tuple[str, str]]) -> Blame
+```
+
+    The blame of many questions, added up. (average and joined machines)
+
+    Args:
+        questions: pairs of (clue, answer), from generate_questions
+
+    Returns:
+        a Blame
+
+## `change_cards`
+
+```
+change_cards(blame: Blame) -> None
+```
+
+    Move every number one step against its average blame, so the loss goes down.
+
+    Args:
+        blame: from find_blame or add_up_blame
+
+## `train`
+
+```
+train(text: str, rounds: Optional[int] = None, changes: Optional[int] = None, show: bool = True) -> Optional[float]
+```
+
+    Learn from text: find the blame and change the numbers, many times. A counting machine just counts.
+
+    What happens in one round (average and joined): every question is asked, the blame of every number
+    is added up, then every number moves one step against its blame. For attention and transformer, one
+    change does the same with 32 short pieces of the text.
+
+    Calling train again carries on from where it is. More training is not always better: check
+    count_right on text the machine has not read.
+
+    Args:
+        text: the text to learn from
+        rounds: average and joined: how often to read every question (100)
+        changes: attention and transformer: how many changes, each from 32 pieces of text (500)
+        show: print the loss as it goes
+
+    Returns:
+        attention and transformer give back the loss of the last 100 changes; the others give nothing
+
+## `train_on`
+
+```
+train_on(questions: List[Tuple[str, str]], rounds: int = 1) -> None
+```
+
+    Learn from questions that you picked yourself, as on the worksheets.
+
+    train cuts a text into questions for you. train_on takes the questions you give it, so you can
+    follow one or two of them by hand.
+
+    Args:
+        questions: pairs of (clue, answer), from generate_questions
+        rounds: how many changes
+
+## `ready_made`
+
+```
+ready_made() -> List[str]
+```
+
+    The names of the machines that come with the library.
+
+    Returns:
+        a list of names for Machine.load
+
+## `save`
+
+```
+save(name: str, memory: bool = True, about: str = ) -> pathlib.Path
+```
+
+    Save this machine, to load it later. Python and TypeScript read the same files.
+
+    Args:
+        name: a short name (goes into the saved/ folder) or a path ending in .json
+        memory: attention kinds: also keep what is needed to carry on training exactly
+        about: a note kept in the file
+
+    Returns:
+        where it was saved
+
+## `load`
+
+```
+load(name: str) -> Machine
+```
+
+    Load a saved or ready-made machine. No training is needed to use it.
+
+    The file remembers the kind, the settings, the letters and the numbers. You can guess and write at
+    once, and train to carry on.
+
+    Args:
+        name: a ready-made name, one you saved, or a path
+
+    Returns:
+        the Machine
