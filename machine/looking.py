@@ -74,6 +74,9 @@ class Looking:
                     print("  change %4d of %d: loss %.3f" % (done, total, loss), flush=True)
             loss = self.brain.train_on(pieces, times, changes is not None, restart, say)
             self._check_numbers([])
+            for ids, _ in pieces[:32]:      # finite, but too big to work with, would break the next guess
+                if not all(map(math.isfinite, score_all(self.brain.answers.v, self.brain.forward(ids)[0][-1]))):
+                    raise OverflowError
         except MachineError:
             self._go_back(before)
             raise

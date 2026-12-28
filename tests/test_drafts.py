@@ -89,6 +89,22 @@ class TrainOn(unittest.TestCase):
             Machine(Kinds.JOINED).train_on([("abcd", "c")], changes=1)
 
 
+    def test_a_step_too_large_changes_nothing(self):
+        stopped = 0
+        for seed in range(12):          # some of these end with finite numbers that are too big to guess with
+            m = small("transformer", {"normalise": False, "uses": 3}, step=30, seed=seed)
+            before = m.brain.state()
+            before = {**before, "tables": [[list(row) for row in t] for t in before["tables"]]}
+            try:
+                m.train_on(STORIES, rounds=2)
+            except MachineError:
+                stopped += 1
+                self.assertEqual(m.brain.state()["tables"], before["tables"])
+            self.assertTrue(all(0 <= s <= 1 for s in m.brain.shares(STORIES[0][0])))
+            m.write("sam ann", 2, temperature=1)
+        self.assertGreater(stopped, 0)
+
+
 class Switches(unittest.TestCase):
     def test_off_switches_change_the_machine(self):
         plain = Machine(Kinds.TRANSFORMER, letters=COURSE_LETTERS, blocks=1, add=False, normalise=False)
@@ -203,6 +219,7 @@ class BlameOnGrids(unittest.TestCase):
         for wrong in (lambda: blame.grid("name"), lambda: blame.grid("ask", 2), lambda: blame.of("pizza"),
                       lambda: blame.of_place(8), lambda: m.try_change(STORIES, 5, 1, 0.1, grid="ask"),
                       lambda: m.change_cards(Machine(letters="ab").find_blame("a", "b")),
+                      lambda: Machine(letters="ab").change_cards(blame),
                       lambda: Machine(letters="ab").try_change([("a", "b")], 1, 1, 0.1, grid="ask"),
                       lambda: Machine(Kinds.COUNTING).find_blame("a", "b")):
             with self.assertRaises(MachineError):

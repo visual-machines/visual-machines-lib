@@ -937,6 +937,8 @@ class Machine(Looking):
         if self.brain.TRAIN_WORD == "changes":
             return self._change_look(blame)
         self.cards_only("change_cards")
+        if not isinstance(blame, Blame):
+            raise MachineError("This blame is from another machine. Get it with find_blame or add_up_blame.")
         self.brain.change(blame.cards, blame.answers, blame.count)
         self.brain.rounds_done += 1
 
