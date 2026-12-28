@@ -16,3 +16,21 @@ class MachineError(ValueError):
         # → There is no "magic" machine. Choose one of: counting, average, joined, attention, transformer
         ```
     """
+
+
+def whole(name: str, value: object, least: int) -> None:
+    """Stop with a clear message unless value is a whole number, least or more.
+
+    Args:
+        name: what the number is called
+        value: what was given
+        least: the smallest allowed
+
+    Example:
+        ```python
+        from machine.errors import whole
+        whole("rounds", 0, 1)    # → error: rounds must be a whole number, 1 or more, not 0.
+        ```
+    """
+    if not isinstance(value, int) or isinstance(value, bool) or value < least:
+        raise MachineError("%s must be a whole number, %d or more, not %r." % (name, least, value))

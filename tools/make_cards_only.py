@@ -2,7 +2,7 @@
 import json, pathlib, sys
 
 source, out, packed = map(pathlib.Path, sys.argv[1:])
-LEAVE_OUT = {"kinds/attention.py", "kinds/transformer.py", "ready/sankofa-transformer.json"}
+LEAVE_OUT = {"looking.py", "kinds/attention.py", "kinds/transformer.py", "ready/sankofa-transformer.json"}
 EDITS = {
     "kinds/__init__.py": [('KINDS = ("counting", "average", "joined", "attention", "transformer")',
                            'KINDS = ("counting", "average", "joined")')],
@@ -38,6 +38,11 @@ EDITS["machine.py"] += [
     ('        if kind == "attention" and blocks not in (None, 1):\n'
      '            raise MachineError("An attention machine has one look. For more blocks, make a transformer.")\n', ""),
     ('self.brain.state(memory) if self.kind in ("attention", "transformer") else self.brain.state()', "self.brain.state()"),
+]
+EDITS["machine.py"] += [
+    ("from .looking import Looking\n", ""), ("class Machine(Looking):", "class Machine:"),
+    ('        if self.brain.TRAIN_WORD == "changes":\n'
+     '            return self._train_on_look(questions, rounds, until, changes, guess_from, restart, show)\n', ""),
 ]
 EDITS["files.py"] = [("Which of the five machines", "Which of the three machines"),
                      ('        kind_of({"kind": "transformer"})    # → \'transformer\'\n', '')]

@@ -21,6 +21,7 @@ class Brain(attention.Brain):
     """
     DEFAULTS = dict(attention.Brain.DEFAULTS, blocks=2)
     NAME = "transformer"
+    SWITCHES = attention.Brain.SWITCHES + ("think", "zero_rule", "add", "normalise")
 
     def build(self, r: random.Random, D: int) -> None:
         """Make the blocks, and the last tidy-up before the answer.
@@ -35,8 +36,10 @@ class Brain(attention.Brain):
             len(m.brain.stack)                # → 3
             ```
         """
-        self.stack = [Block(r, D, True, True, self.m.heads) for _ in range(self.m.blocks)]
-        self.last = (Table([[1.0] * D]), Table([[0.0] * D]))        # one more normalise, at the end
+        m = self.m
+        self.stack = [Block(r, D, m.add, m.normalise, m.heads, m.think, m.zero_rule, m.mask, m.divide)
+                      for _ in range(m.blocks)]
+        self.last = (Table([[1.0] * D]), Table([[0.0] * D])) if m.normalise else ()   # one more normalise, at the end
         self.tables = [self.cards, self.places, self.answers] + [t for b in self.stack for t in b.tables]
         self.tables += list(self.last)
 
@@ -60,7 +63,9 @@ class Brain(attention.Brain):
         for block in self.stack:
             x, back = block.run(x)
             backs.append(back)
-        x, back_last = normalise(x, *self.last)
+        back_last = lambda b: b
+        if self.last:
+            x, back_last = normalise(x, *self.last)
         def back(blame: Grid) -> Grid:
             blame = back_last(blame)
             for b in reversed(backs):
@@ -86,3 +91,20 @@ class Brain(attention.Brain):
             ```
         """
         return back.shares                  # one list for every block
+
+    def look_input(self, x: Grid, block: int) -> Tuple[Grid, Block]:
+        """The words as one block's look reads them, and that block. machine.look uses this.
+
+        Args:
+            x: the cards of the clue, with their place cards
+            block: which block, from 1
+
+        Returns:
+            the words going into the look, and the block
+        """
+        for b in self.stack[:block - 1]:
+            x = b.run(x)[0]
+        chosen = self.stack[block - 1]
+        if chosen.norm_on:
+            x = normalise(x, *chosen.norms[0])[0]
+        return x, chosen

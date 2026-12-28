@@ -8,7 +8,7 @@ import math
 from .maths import add, times, dot, add_words, score_all, mix, softmax
 from .table import grid_times
 
-def look(x: Grid, grids: Sequence[Table], heads: int = 4) -> Tuple[Grid, LookBack]:                # several heads, later words hidden
+def look(x: Grid, grids: Sequence[Table], heads: int = 4, mask: bool = True, divide: bool = True) -> Tuple[Grid, LookBack]:
     """Attention. Each word asks a question, each word has a label and a content. A word takes more
     content from the words whose label fits its question. It only looks at itself and earlier words.
 
@@ -16,6 +16,8 @@ def look(x: Grid, grids: Sequence[Table], heads: int = 4) -> Tuple[Grid, LookBac
         x: one list of numbers for each letter
         grids: three tables: ask, label, content
         heads: looks side by side
+        mask: hide the later words
+        divide: divide the look scores by the square root of the numbers per head
 
     Returns:
         the new lists, and a function that sends blame back; its .shares says who looked where
@@ -37,13 +39,14 @@ def look(x: Grid, grids: Sequence[Table], heads: int = 4) -> Tuple[Grid, LookBac
     if D % heads:
         raise ValueError("D must divide evenly by the number of heads")
     small = D // heads
+    root = math.sqrt(small) if divide else 1.0
     out, shares = [[] for _ in x], []
     for a in range(0, D, small):            # one head at a time
         b = a + small
         contents = [c[a:b] for c in content]
         shares.append([])
         for i in range(len(x)):
-            s = softmax([dot(ask[i][a:b], label[j][a:b]) / math.sqrt(small) for j in range(i + 1)])
+            s = softmax([dot(ask[i][a:b], label[j][a:b]) / root for j in range(i + 1 if mask else len(x))])
             shares[-1].append(s)
             out[i] += mix(s, contents)
     def look_back(out_b: Grid) -> Grid:
@@ -55,7 +58,7 @@ def look(x: Grid, grids: Sequence[Table], heads: int = 4) -> Tuple[Grid, LookBac
                 pull = score_all([content[j][a:b] for j in range(len(s))], pool_b)
                 usual = dot(s, pull)
                 for j, share in enumerate(s):
-                    score_b = share * (pull[j] - usual) / math.sqrt(small)
+                    score_b = share * (pull[j] - usual) / root
                     ask_b[i][a:b] = add(ask_b[i][a:b], times(label[j][a:b], score_b))
                     label_b[j][a:b] = add(label_b[j][a:b], times(ask[i][a:b], score_b))
                     content_b[j][a:b] = add(content_b[j][a:b], times(pool_b, share))

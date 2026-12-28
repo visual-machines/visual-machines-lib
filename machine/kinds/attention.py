@@ -1,6 +1,6 @@
 """The attention machine."""
 
-from typing import Callable, List, Sequence, Tuple
+from typing import Callable, Dict, List, Sequence, Tuple
 import random
 from ..shapes import Grid, RunBack, SavedMachine, Say, Vector
 from typing import TYPE_CHECKING
@@ -15,7 +15,7 @@ from ..parts.maths import add, times, score_all, mix, softmax, biggest
 from ..parts.table import Table, random_table
 from ..parts.look import look
 from ..parts.adam import adam
-from ..text import split_letters
+from ..learn import change_cards
 
 BATCH = 32                              # windows of text for one change
 
@@ -31,6 +31,7 @@ class Brain:
     """
     DEFAULTS = {"lookback": 8, "numbers_per_card": 16, "heads": 4, "blocks": 1, "step": 0.01, "seed": 1}
     TRAIN_WORD = "changes"
+    SWITCHES = ("places", "mask", "divide")
 
     def __init__(self, m: "Machine") -> None:
         """Make the tables of numbers: letter cards, place cards, answer cards and three grids.
@@ -90,7 +91,32 @@ class Brain:
             len(out), len(out[0])             # → (2, 4)
             ```
         """
-        return look(x, self.grids, self.m.heads)
+        return look(x, self.grids, self.m.heads, self.m.mask, self.m.divide)
+
+    def inputs(self, cards: Grid) -> Grid:
+        """Each card with its place card added. With places=False the cards stay as they are.
+
+        Args:
+            cards: the clue's cards
+
+        Returns:
+            one list of numbers for each letter
+        """
+        if not self.m.places:
+            return [list(card) for card in cards]
+        return [add(card, place) for card, place in zip(cards, self.places.v)]
+
+    def look_input(self, x: Grid, block: int) -> Tuple[Grid, "Brain"]:
+        """The words as the look reads them, and what holds its grids. machine.look uses this.
+
+        Args:
+            x: the cards of the clue, with their place cards
+            block: 1: an attention machine has one look
+
+        Returns:
+            the words going into the look, and the holder of the grids
+        """
+        return x, self
 
     def trained(self) -> bool:
         """Has it learned anything yet?
@@ -144,7 +170,7 @@ class Brain:
             m.brain.ids("abcdefgh")           # → [4, 5, 6, 7]
             ```
         """
-        return [self.m.letters.index(ch) for ch in split_letters(clue)[-self.m.lookback:]]
+        return [self.m.letters.index(ch) for ch in self.m.split(clue)[-self.m.lookback:]]
 
     def forward(self, ids: Sequence[int]) -> Tuple[Grid, Callable[[Grid], None], RunBack]:
         """Go from card places to the finished lists: add each letter's card to its place's card, then look.
@@ -162,12 +188,13 @@ class Brain:
             len(pools), len(pools[0])         # → (3, 16)
             ```
         """
-        x = [add(self.cards.v[i], p) for i, p in zip(ids, self.places.v)]
+        x = self.inputs([self.cards.v[i] for i in ids])
         pools, back = self.run(x)
         def back_all(pool_blames: Grid) -> None:
             for k, (i, blame) in enumerate(zip(ids, back(pool_blames))):    # word card and place card
                 self.cards.b[i] = add(self.cards.b[i], blame)
-                self.places.b[k] = add(self.places.b[k], blame)
+                if self.m.places:
+                    self.places.b[k] = add(self.places.b[k], blame)
         return pools, back_all, back
 
     def make_pool(self, picked: Grid) -> Vector:
@@ -179,7 +206,7 @@ class Brain:
         Returns:
             a list of numbers
         """
-        return self.run([add(card, place) for card, place in zip(picked, self.places.v)])[0][-1]
+        return self.run(self.inputs(picked))[0][-1]
 
     def pool(self, clue: str) -> Vector:
         """The finished list of the last letter: what the answer is guessed from.
@@ -265,9 +292,31 @@ class Brain:
             round(m.brain.add_blame([0, 1, 2], [1, 2, 0]), 3)    # → 3.559
             ```
         """
+        return self.add_blame_at(window, dict(enumerate(answers)))
+
+    def add_blame_at(self, window: Sequence[int], answers: Dict[int, int]) -> float:
+        """Guess the next letter only at the places you say, and add up the blame.
+
+        Args:
+            window: card places of the piece
+            answers: for each place that guesses (from 0), the right next letter's place
+
+        Returns:
+            the loss, added over those places
+
+        Example:
+            ```python
+            m = Machine(Kinds.ATTENTION, letters="abc")
+            round(m.brain.add_blame_at([0, 1, 2], {2: 0}), 3)    # → 1.323
+            ```
+        """
         pools, back, _ = self.forward(window)
         pool_blames, loss = [], 0.0
-        for pool, answer in zip(pools, answers):
+        for place, pool in enumerate(pools):
+            if place not in answers:
+                pool_blames.append([0.0] * len(pool))
+                continue
+            answer = answers[place]
             shares = softmax(score_all(self.answers.v, pool))
             loss += how_wrong(shares, answer)
             shares[answer] -= 1                                  # blame on each letter
@@ -298,7 +347,7 @@ class Brain:
             ```
         """
         place = {ch: i for i, ch in enumerate(self.m.letters)}
-        numbers = [place[ch] for ch in split_letters(text)]
+        numbers = [place[ch] for ch in self.m.split(text)]
         window, losses = self.m.lookback, []
         for t in self.tables:                   # a stopped training leaves no blame behind
             t.b = [[0.0] * len(row) for row in t.v]
@@ -315,6 +364,48 @@ class Brain:
         last = losses[-100:]
         return sum(last) / len(last)        # the loss, average of the last 100 changes
 
+    def train_on(self, pieces: List[Tuple[List[int], Dict[int, int]]], times: int, chance: bool,
+                 restart: bool, say: Say) -> float:
+        """Learn from pieces you chose. machine.train_on calls this.
+
+        Args:
+            pieces: (card places, the right answer at each place that guesses)
+            times: how many changes
+            chance: True: each change takes 32 pieces picked by chance and steps with Adam (as train does).
+                False: every change reads every piece and takes a plain step, old - step x average blame
+            restart: forget Adam's memory and start the picking dice again
+            say: called after each change with (change, changes, loss)
+
+        Returns:
+            the loss, averaged over the last 100 changes (0 when there were none)
+        """
+        for t in self.tables:
+            t.b = [[0.0] * len(row) for row in t.v]
+            if restart:
+                t.m, t.s = [[0.0] * len(row) for row in t.v], [[0.0] * len(row) for row in t.v]
+        if restart:
+            self.steps = 0
+            self.picker = type(self.picker)(self.m.seed + 100)
+        losses = []
+        for n in range(1, times + 1):
+            batch = self.picker.sample(pieces, min(BATCH, len(pieces))) if chance else pieces
+            loss, guesses = 0.0, 0
+            for window, answers in batch:
+                loss += self.add_blame_at(window, answers)
+                guesses += len(answers)
+            self.changes += 1
+            if chance:
+                self.steps += 1
+                adam(self.tables, self.steps, guesses, self.m.step)
+            else:
+                for t in self.tables:
+                    change_cards(t.v, t.b, self.m.step, guesses)
+                    t.b = [[0.0] * len(row) for row in t.v]
+            losses.append(loss / guesses)
+            say(n, times, losses[-1])
+        last = losses[-100:]
+        return sum(last) / len(last) if last else 0.0
+
     def size(self) -> int:
         """How many numbers the machine has to learn.
 
@@ -326,7 +417,8 @@ class Brain:
             Machine(Kinds.ATTENTION, letters=COURSE_LETTERS).brain.size()    # → 1664
             ```
         """
-        return sum(len(row) for t in self.tables for row in t.v)
+        unused = [] if self.m.places else [self.places]
+        return sum(len(row) for t in self.tables if t not in unused for row in t.v)
 
     def explain(self, clue: str) -> None:
         """Print how much the last letter takes from each letter, for every head.
@@ -343,9 +435,9 @@ class Brain:
             # →   block 1, head 2, the last letter looks at: 'a' 33% 'b' 34% 'c' 33%
             ```
         """
-        used = split_letters(clue)[-self.m.lookback:]
+        used = self.m.split(clue)[-self.m.lookback:]
         _, _, back = self.forward(self.ids(clue))
-        print("clue:", repr("".join(used)))
+        print("clue:", repr(self.m.join(used)))
         for number, shares in enumerate(self.look_shares(back), 1):
             for head, rows in enumerate(shares, 1):
                 print("  block %d, head %d, the last letter looks at:" % (number, head),
@@ -392,6 +484,9 @@ class Brain:
         data = {"kind": self.NAME, "context": self.m.lookback, "size": self.m.numbers_per_card,
                 "heads": self.m.heads, "blocks": self.m.blocks, "step": self.m.step, "seed": self.m.seed,
                 "changes": self.changes, "tables": [t.v for t in self.tables]}
+        off = {name: False for name in self.SWITCHES if not getattr(self.m, name)}
+        if off:                             # only what was switched off, so usual files stay as they were
+            data["switches"] = off
         if memory:                          # Adam's memory and the picker: to carry on exactly
             state = self.picker.getstate()[1]
             data["memory"] = {"m": [t.m for t in self.tables], "s": [t.s for t in self.tables],

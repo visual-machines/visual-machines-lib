@@ -97,3 +97,35 @@ print(fresh.count_right(new), "of", len(new))    # → 60 of 105
 We measured how wrong one guess was, trained a machine, counted its right answers, and tested another one on text it had not read.
 
 Next: [guessing and writing](05-writing.md).
+
+## Questions you pick, on the machines that look back
+
+`train_on` also works on the attention and transformer machines. A clue is guessed at its last place only.
+With `rounds=`, every change reads every question and takes a plain step, `new = old - step x average blame`.
+With `changes=`, every change picks 32 questions by chance and steps with Adam, as `train` does.
+With `guess_from=`, you give texts, and every place from that one on guesses what comes next.
+
+A list of whole words as `letters=` makes a word machine: clues are cut at the spaces.
+
+```python
+from machine import *
+words = ["sam", "ann", "curry", "taco"]
+machine = Machine(Kinds.ATTENTION, letters=words, lookback=5, step=0.5)
+orders = [("sam curry ann taco ann", "taco"), ("sam curry ann taco sam", "curry")]
+before = machine.average_loss(orders)
+machine.train_on(orders, rounds=10)
+machine.average_loss(orders) < before    # → True
+machine.show_look("sam curry ann taco ann")
+```
+
+## Parts you can switch off
+
+On both: `places=False` (no place cards), `mask=False` (later symbols are not hidden),
+`divide=False` (look scores are not divided). On the transformer also: `think=False`,
+`zero_rule=False` (numbers below 0 stay), `add=False`, `normalise=False`.
+
+```python
+from machine import *
+machine = Machine(Kinds.TRANSFORMER, letters="abc", blocks=1, add=False, normalise=False)
+machine.look("abc")["letters"]    # → ['a', 'b', 'c']
+```

@@ -10,7 +10,6 @@ if TYPE_CHECKING:
 import math
 from ..errors import MachineError
 from ..shares import turn_into_shares
-from ..text import split_letters
 
 class Brain:
     """The counting machine: no cards. It writes down which letter came after each clue.
@@ -87,9 +86,9 @@ class Brain:
             ```
         """
         for clue, answer in questions:
-            symbols = split_letters(clue)[-self.m.lookback:]
+            symbols = self.m.split(clue)[-self.m.lookback:]
             for start in range(len(symbols) if self.m.shorter_clues else 1):     # each end of the clue
-                key = "".join(symbols[start:])
+                key = self.m.join(symbols[start:])
                 row = self.table.setdefault(key, {})
                 row[answer] = row.get(answer, 0) + 1
 
@@ -131,12 +130,12 @@ class Brain:
             m.brain.seen("zzca")              # → 'ca'
             ```
         """
-        symbols = split_letters(clue)[-self.m.lookback:]
+        symbols = self.m.split(clue)[-self.m.lookback:]
         for start in range(len(symbols) if self.m.shorter_clues else 1):
-            key = "".join(symbols[start:])
+            key = self.m.join(symbols[start:])
             if key in self.table:
                 return key
-        raise MachineError("I have never seen this clue: %r. A counting machine only knows what it read, so it cannot score new clues. count_right counts them as wrong." % "".join(symbols))
+        raise MachineError("I have never seen this clue: %r. A counting machine only knows what it read, so it cannot score new clues. count_right counts them as wrong." % self.m.join(symbols))
 
     def scores(self, clue: str) -> Vector:
         """A score for every letter: the log of its count. A letter never seen there gets minus infinity.

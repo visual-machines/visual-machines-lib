@@ -22,7 +22,8 @@ class Block:                                # one block: look, then think
         len(out), len(out[0])             # → (2, 4)
         ```
     """
-    def __init__(self, r: random.Random, D: int, add_on: bool, norm_on: bool, heads: int = 4) -> None:
+    def __init__(self, r: random.Random, D: int, add_on: bool, norm_on: bool, heads: int = 4,
+                 think_on: bool = True, zero_rule: bool = True, mask: bool = True, divide: bool = True) -> None:
         """Make the block's grids of random numbers.
 
         Args:
@@ -31,6 +32,10 @@ class Block:                                # one block: look, then think
             add_on: add the input back on after each part
             norm_on: tidy the numbers before each part
             heads: looks side by side
+            think_on: do the think step after the look
+            zero_rule: in the think step, a number below 0 becomes 0
+            mask: hide the later words
+            divide: divide the look scores
 
         Example:
             ```python
@@ -41,12 +46,15 @@ class Block:                                # one block: look, then think
             ```
         """
         self.add_on, self.norm_on, self.heads = add_on, norm_on, heads
+        self.think_on, self.zero_rule, self.mask, self.divide = think_on, zero_rule, mask, divide
         self.grids = [random_table(r, D, D, 0.3) for _ in range(3)]      # ask, label, content
-        self.think1 = random_table(r, D, 4 * D, 0.3)
-        self.think2 = random_table(r, 4 * D, D, 0.3)
-        self.tables = self.grids + [self.think1, self.think2]
+        self.tables = list(self.grids)
+        if think_on:
+            self.think1 = random_table(r, D, 4 * D, 0.3)
+            self.think2 = random_table(r, 4 * D, D, 0.3)
+            self.tables += [self.think1, self.think2]
         if norm_on:                         # a scale and a shift for every number: 1 and 0 at the start
-            self.norms = [(Table([[1.0] * D]), Table([[0.0] * D])) for _ in range(2)]
+            self.norms = [(Table([[1.0] * D]), Table([[0.0] * D])) for _ in range(2 if think_on else 1)]
             self.tables += [t for pair in self.norms for t in pair]
 
     def step(self, x: Grid, work: Callable[[Grid], Tuple[Grid, Back]], norm: int) -> Tuple[Grid, Back, Back]:
@@ -98,8 +106,10 @@ class Block:                                # one block: look, then think
             len(back(out)), len(back.shares)    # → (1, 2)
             ```
         """
-        x, back_look, work = self.step(x, lambda y: look(y, self.grids, self.heads), 0)
-        x, back_think, _ = self.step(x, lambda y: think(y, self.think1, self.think2), 1)
+        x, back_look, work = self.step(x, lambda y: look(y, self.grids, self.heads, self.mask, self.divide), 0)
+        back_think = lambda b: b
+        if self.think_on:
+            x, back_think, _ = self.step(x, lambda y: think(y, self.think1, self.think2, self.zero_rule), 1)
         def block_back(x_b: Grid) -> Grid:
             return back_look(back_think(x_b))
         block_back.shares = work.shares

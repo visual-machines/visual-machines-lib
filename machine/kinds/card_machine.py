@@ -299,7 +299,7 @@ class CardBrain:
         """
         used = self.fit(clue)
         numbers = lambda xs: "[" + ", ".join("%.3f" % x for x in xs) + "]"
-        print("clue:", repr("".join(used)))
+        print("clue:", repr(self.m.join(used)))
         for ch, i in zip(used, self.ids(clue)):
             print("  card of %r: %s" % (ch, numbers(self.cards[i])))
         print("pool (%s):" % self.POOLED, numbers(self.pool(clue)))

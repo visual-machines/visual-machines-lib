@@ -4,7 +4,6 @@ from typing import List, Sequence, Tuple
 from ..errors import MachineError
 from ..shapes import Grid, Vector
 
-from ..text import split_letters
 from .card_machine import CardBrain
 
 class Brain(CardBrain):
@@ -48,7 +47,7 @@ class Brain(CardBrain):
             m.brain.fit("a")                  # → [' ', ' ', ' ', 'a']
             ```
         """
-        last = split_letters(clue)[-self.m.lookback:]
+        last = self.m.split(clue)[-self.m.lookback:]
         if len(last) < self.m.lookback and " " not in self.m.letters:
             raise MachineError("Give me at least %d letters. I have no space card to fill in a shorter clue." % self.m.lookback)
         return [" "] * (self.m.lookback - len(last)) + last

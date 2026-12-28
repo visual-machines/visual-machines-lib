@@ -12,7 +12,8 @@ from .kind_names import Kinds
 from . import files
 from .blame import how_wrong
 from .cards import COURSE_LETTERS
-from .errors import MachineError
+from .errors import MachineError, whole as _whole
+from .looking import Looking
 from .kinds import KINDS, load_kind
 from .shares import turn_into_shares, biggest
 from .text import read_text, generate_questions, check_text, split_letters
@@ -33,11 +34,6 @@ else:
             def load(name=None):
                 return cls._load(machine, name)
             return load
-
-
-def _whole(name: str, value: object, least: int) -> None:
-    if not isinstance(value, int) or isinstance(value, bool) or value < least:
-        raise MachineError("%s must be a whole number, %d or more, not %r." % (name, least, value))
 
 
 def _a(kind: str) -> str:
@@ -62,7 +58,7 @@ def _rows(letters: List[str], cards: Grid, answers: Grid) -> None:
             print(" " * len(name), "answer", numbers(answers[i]))
 
 
-class Machine:
+class Machine(Looking):
     """A small language model: it reads text and learns to guess the next letter.
 
     Everything in this library is reached from a Machine. There are five kinds:
@@ -95,7 +91,15 @@ class Machine:
         seed: a number that fixes this machine's random starting cards (42, or 1 for attention and
             transformer). Same seed, settings and text: the same machine every time, with the same loss.
             Change it to start from different cards and see how much of a result was luck.
-        letters: the letters it has cards for
+        letters: the letters it has cards for. A list with whole words, such as ["ann", "taco"], makes a
+            word machine: every clue and text is then cut at the spaces
+        places: machines that look back: give every place in the clue its own card (True)
+        mask: machines that look back: a letter may not look at later letters (True)
+        divide: machines that look back: divide the look scores by the square root of the numbers per head (True)
+        think: with blocks: a think step after every look (True)
+        zero_rule: with blocks: in the think step, a number below 0 becomes 0 (True)
+        add: with blocks: add what came in back onto what a step made (True)
+        normalise: with blocks: bring every list of numbers to a usual size before a step (True)
         shorter_clues: counting only. When it has never seen a clue, it drops letters from the front of
             the clue until it finds one it has seen (at least one letter)
 
@@ -140,12 +144,16 @@ class Machine:
     def __init__(self, kind: Optional[str] = None, lookback: Optional[int] = None, numbers_per_card: Optional[int] = None,
                  cards_per_letter: Optional[int] = None, heads: Optional[int] = None, blocks: Optional[int] = None,
                  step: Optional[float] = None, seed: Optional[int] = None, letters: Optional[str] = None,
-                 shorter_clues: Optional[bool] = None) -> None:
+                 shorter_clues: Optional[bool] = None, places: Optional[bool] = None, mask: Optional[bool] = None,
+                 divide: Optional[bool] = None, think: Optional[bool] = None, zero_rule: Optional[bool] = None,
+                 add: Optional[bool] = None, normalise: Optional[bool] = None) -> None:
+        switches = dict(places=places, mask=mask, divide=divide, think=think, zero_rule=zero_rule, add=add,
+                        normalise=normalise)
         # what you chose yourself, so that load can tell you if a saved machine does not fit it
         self._chosen = {name: value for name, value in (("kind", kind and str(kind)), ("lookback", lookback),
                         ("numbers_per_card", numbers_per_card), ("cards_per_letter", cards_per_letter),
                         ("heads", heads), ("blocks", blocks), ("step", step), ("seed", seed),
-                        ("shorter_clues", shorter_clues)) if value is not None}
+                        ("shorter_clues", shorter_clues)) + tuple(switches.items()) if value is not None}
         kind = str(kind or Kinds.AVERAGE)    # Kinds.JOINED and "joined" are the same
         if kind.lower() in KINDS:
             kind = kind.lower()
@@ -190,6 +198,13 @@ class Machine:
             if value is not None and name not in Brain.DEFAULTS and name != "step":
                 raise MachineError("%s machine has no setting called %s." % (_a(kind).capitalize(), name))
             setattr(self, name, value if value is not None else Brain.DEFAULTS.get(name))
+        has = getattr(Brain, "SWITCHES", ())
+        for name, value in switches.items():
+            if value is not None and name not in has:
+                raise MachineError("%s machine has no setting called %s." % (_a(kind).capitalize(), name))
+            if value is not None and not isinstance(value, bool):
+                raise MachineError("%s is True or False, not %r." % (name, value))
+            setattr(self, name, value if value is not None else name in has)
         if self.step is None and kind in ("average", "joined"):     # one card learns with small steps
             self.step = 0.5 if (kind == "average" and self.cards_per_letter == 1) else 1.5
         self.random = random.Random(self.seed)
@@ -212,10 +227,51 @@ class Machine:
             settings += ", step=%s" % self.step
         if self.shorter_clues:
             settings += ", shorter_clues=True"
+        settings += "".join(", %s=False" % n for n in getattr(self.brain, "SWITCHES", ()) if not getattr(self, n))
         what = "counts" if self.kind == "counting" else "numbers"
         size = "%d %s" % (self.brain.size(), what) if self.letters else "no cards until it reads some text"
         return "<%s machine: %s | %s | %s>" % (self.kind, settings, size,
                                                   "trained" if self.brain.trained() else "not trained yet")
+
+    # --- letters or words ---
+    def split(self, text: str) -> List[str]:
+        """Cut text into this machine's symbols: letters, or words if any of its symbols is a whole word.
+
+        Args:
+            text: any string (a list is taken as already cut)
+
+        Returns:
+            a list of symbols
+
+        Example:
+            ```python
+            Machine(letters=["ann", "had", "."]).split("ann had .")    # → ['ann', 'had', '.']
+            Machine(letters="abc").split("ab c")    # → ['a', 'b', ' ', 'c']
+            ```
+        """
+        if isinstance(text, str) and self._words():
+            return text.split()
+        return split_letters(text)
+
+    def join(self, symbols: List[str]) -> str:
+        """Put symbols back into text: words with a space between them, letters with nothing.
+
+        Args:
+            symbols: a list of symbols
+
+        Returns:
+            the text
+
+        Example:
+            ```python
+            Machine(letters=["ann", "had"]).join(["ann", "had"])    # → 'ann had'
+            ```
+        """
+        return (" " if self._words() else "").join(symbols)
+
+    def _words(self) -> bool:
+        """Is this a word machine? It is when any symbol is more than one letter."""
+        return any(len(split_letters(s)) > 1 for s in self.letters)
 
     # --- the text ---
     def read_text(self, name: str) -> str:
@@ -269,10 +325,20 @@ class Machine:
             if not self.letters:
                 self._take_letters(text)
             elif not self._given_letters:       # keep what it has, and add what is new
-                new = list(dict.fromkeys(ch for ch in split_letters(text) if ch not in self.letters))
+                new = list(dict.fromkeys(ch for ch in self.split(text) if ch not in self.letters))
                 if new:
                     self.brain.add_letters(new)
-        return generate_questions(text, self.lookback)
+        return self._questions(text)
+
+    def _questions(self, text: str) -> Questions:
+        if not self._words():
+            return generate_questions(text, self.lookback)
+        words = text.split()
+        if len(words) <= self.lookback:
+            raise MachineError("I need at least %d words: %d for the clue, 1 for the answer."
+                               % (self.lookback + 1, self.lookback))
+        return [(" ".join(words[i:i + self.lookback]), words[i + self.lookback])
+                for i in range(len(words) - self.lookback)]
 
     # --- guessing ---
     def check_clue(self, clue: str, guessing: bool = True) -> None:
@@ -296,7 +362,7 @@ class Machine:
             raise MachineError("Give me at least one letter.")
         if not self.letters:
             raise MachineError("I have not seen any text yet. Train me first, or give me letters=.")
-        for ch in split_letters(clue):
+        for ch in self.split(clue):
             if guessing and self.shorter_clues:
                 break                       # it cuts the clue shorter, past a letter it never saw
             if ch not in self.letters:
@@ -308,11 +374,11 @@ class Machine:
 
     def _no_card(self, letter: str) -> MachineError:
         """The mistake to raise for a letter that has no card."""
-        return MachineError("I have no card for %r. Train on text that has it. I know these letters: %r" % (letter, "".join(self.letters)))
+        return MachineError("I have no card for %r. Train on text that has it. I know these letters: %r" % (letter, self.join(self.letters)))
 
     def _place(self, letter: str) -> int:
         """The place of one letter's card. A clear message if it is not one letter, or has no card."""
-        if not isinstance(letter, str) or len(split_letters(letter)) != 1:
+        if not isinstance(letter, str) or len(self.split(letter)) != 1:
             raise MachineError("I need one letter, not %r." % (letter,))
         self.check_clue(letter, guessing=False)
         return self.letters.index(letter)
@@ -368,7 +434,7 @@ class Machine:
             raise MachineError("A counting machine has no cards.")
         self.check_clue(clue)
         cards = self.brain.cards if self.kind in ("average", "joined") else self.brain.cards.v
-        fit = self.brain.fit(clue) if self.kind in ("average", "joined") else split_letters(clue)[-self.lookback:]
+        fit = self.brain.fit(clue) if self.kind in ("average", "joined") else self.split(clue)[-self.lookback:]
         return [cards[self.letters.index(ch)] for ch in fit]
 
     def make_pool(self, cards: List[List[float]]) -> List[float]:
@@ -546,7 +612,7 @@ class Machine:
             temperature = None                  # so cold that it always takes the likeliest letter
         self.check_clue(start)
         r = random.Random(seed)             # writing has its own random numbers, so training is not disturbed
-        symbols = list(split_letters(start))     # kept one by one: two halves of a flag must not join up
+        symbols = list(self.split(start))     # kept one by one: two halves of a flag must not join up
         for _ in range(length):
             try:
                 if not temperature:
@@ -562,7 +628,7 @@ class Machine:
                 if self.kind != "counting":
                     raise
                 break                       # a counting machine reached a clue it never saw
-        return "".join(symbols)
+        return self.join(symbols)
 
     # --- checking ---
     def _check_questions(self, questions: Questions, none_is_fine: bool = False) -> list:
@@ -575,7 +641,7 @@ class Machine:
         for clue, answer in questions:
             if not isinstance(clue, str):
                 raise MachineError("A clue is text, such as \"the \", not %r." % (clue,))
-            if not isinstance(answer, str) or len(split_letters(answer)) != 1:
+            if not isinstance(answer, str) or len(self.split(answer)) != 1:
                 raise MachineError("The answer is one letter, not %r." % (answer,))
         return questions
 
@@ -594,7 +660,7 @@ class Machine:
             "%.3f" % Machine.load(Models.SANKOFA_8).how_wrong("the ", "c")    # → '1.227'
             ```
         """
-        if not isinstance(answer, str) or len(split_letters(answer)) != 1:
+        if not isinstance(answer, str) or len(self.split(answer)) != 1:
             raise MachineError("The answer is one letter, not %r." % (answer,))
         self.check_clue(clue)
         if answer not in self.letters:
@@ -915,7 +981,7 @@ class Machine:
         """
         if self._given_letters:
             return
-        wanted = list(dict.fromkeys(split_letters(text)))       # each symbol once, in the order it first appears
+        wanted = list(dict.fromkeys(self.split(text)))       # each symbol once, in the order it first appears
         wanted += [ch for ch in self.letters if ch not in wanted]     # never forget a letter it has
         if wanted != self.letters:
             self.letters, self.random = wanted, random.Random(self.seed)
@@ -937,11 +1003,11 @@ class Machine:
         """
         if not self.brain.trained():
             self._take_letters(text)
-        new = list(dict.fromkeys(ch for ch in split_letters(text) if ch not in self.letters))
+        new = list(dict.fromkeys(ch for ch in self.split(text) if ch not in self.letters))
         if new:
             self.brain.add_letters(new)
             if self.kind != "counting":
-                print("(new letters, new random cards: %r)" % "".join(new))
+                print("(new letters, new random cards: %r)" % self.join(new))
 
     def train(self, text: str, rounds: Optional[int] = None, changes: Optional[int] = None, show: bool = True,
               until: Optional[int] = None) -> Optional[float]:
@@ -1006,8 +1072,8 @@ class Machine:
             _whole("rounds", rounds, 0)
         if changes is not None:
             _whole("changes", changes, 1)
-        if len(split_letters(text)) <= self.lookback:       # check before anything is touched
-            generate_questions(text, self.lookback)
+        if len(self.split(text)) <= self.lookback:       # check before anything is touched
+            self._questions(text)
         before = self._remember() if word else None
         self.add_letters(text)
         questions = self.generate_questions(text)
@@ -1031,7 +1097,9 @@ class Machine:
             raise MachineError("The numbers grew too large, so nothing was changed. Try a smaller step.") from None
         return loss
 
-    def train_on(self, questions: Questions, rounds: Optional[int] = None, until: Optional[int] = None) -> None:
+    def train_on(self, questions: Questions, rounds: Optional[int] = None, until: Optional[int] = None,
+                 changes: Optional[int] = None, guess_from: Optional[int] = None, restart: bool = False,
+                 show: bool = False) -> Optional[float]:
         """Learn from questions that you picked yourself, as on the worksheets.
 
         train cuts a text into questions for you. train_on takes the questions you give it, so you can
@@ -1042,6 +1110,16 @@ class Machine:
             rounds: average and joined: how many changes (1)
             until: average and joined, in place of rounds: train until this many rounds are done in
                 total. A loaded machine starts from its saved count
+            changes: machines that look back: how many changes, each from 32 of your questions picked by
+                chance, as train does. With rounds= instead, every change reads every question and takes a
+                plain step: new = old - step x average blame
+            guess_from: machines that look back: give texts in place of questions, and every place from
+                this one on (1 is the first) guesses what comes next
+            restart: machines that look back: forget what Adam remembered and start the dice again
+            show: machines that look back: print the loss as it goes
+
+        Returns:
+            with changes=, the loss of the last 100 changes; otherwise nothing
 
         A counting machine counts the answer after each clue, once. It has no rounds.
 
@@ -1080,8 +1158,10 @@ class Machine:
             # → guess: 'c'
             ```
         """
-        if self.kind not in ("counting", "average", "joined"):
-            raise MachineError("train_on works on the counting, average and joined machines, not on the %s machine." % self.kind)
+        if self.brain.TRAIN_WORD == "changes":
+            return self._train_on_look(questions, rounds, until, changes, guess_from, restart, show)
+        if changes is not None or guess_from is not None or restart:
+            raise MachineError("%s machine has no changes, guess_from or restart." % _a(self.kind).capitalize())
         questions = self._check_questions(questions)
         if self.kind == "counting":
             if until is not None or rounds not in (None, 1):
@@ -1092,7 +1172,7 @@ class Machine:
             _whole("rounds", rounds, 0)
         before = self._remember()
         try:
-            self.add_letters([ch for clue, answer in questions for part in (clue, answer) for ch in split_letters(part)])
+            self.add_letters([ch for clue, answer in questions for part in (clue, answer) for ch in self.split(part)])
             for clue, answer in questions:
                 self.check_clue(clue, guessing=False)
                 self.check_clue(answer, guessing=False)
@@ -1254,7 +1334,7 @@ class Machine:
                 settings.update(seed=data["seed"])
         else:
             settings.update(numbers_per_card=data["size"], heads=data["heads"], blocks=data["blocks"],
-                            step=data["step"], seed=data["seed"])
+                            step=data["step"], seed=data["seed"], **data.get("switches", {}))
         Machine._reading_file = True
         try:
             loaded = cls(kind, **settings)
@@ -1369,5 +1449,5 @@ class Blame:
     def _average(self, pile: Grid, letter: str) -> List[float]:
         """One letter's row of a pile, divided by the number of questions."""
         if letter not in self.letters:
-            raise MachineError("There is no blame for %r: the machine has no card for it. It has these letters: %r" % (letter, "".join(self.letters)))
+            raise MachineError("There is no blame for %r: the machine has no card for it. It has these letters: %r" % (letter, (" " if any(len(split_letters(s)) > 1 for s in self.letters) else "").join(self.letters)))
         return [g / self.count for g in pile[self.letters.index(letter)]]

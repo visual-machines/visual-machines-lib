@@ -3,7 +3,6 @@
 from typing import List, Sequence, Tuple
 from ..shapes import Grid, Vector
 
-from ..text import split_letters
 from .card_machine import CardBrain
 
 class Brain(CardBrain):
@@ -47,7 +46,7 @@ class Brain(CardBrain):
             m.brain.fit("ab")                 # → ['a', 'b']
             ```
         """
-        return split_letters(clue)[-self.m.lookback:]
+        return self.m.split(clue)[-self.m.lookback:]
 
     def key(self, ids: Sequence[int]) -> Tuple[int, ...]:                             # the order makes no difference here
         """What makes two clues the same to this machine: the same cards, in any order.
