@@ -28,4 +28,4 @@ def load_kind(kind: str) -> "Type[BrainKind]":
     try:
         return importlib.import_module("." + kind, __package__).Brain
     except ModuleNotFoundError:
-        raise MachineError("This copy of lib has no %s machine yet." % kind)
+        raise MachineError("This copy of the library does not have the %s machine." % kind)

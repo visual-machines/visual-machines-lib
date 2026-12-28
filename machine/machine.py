@@ -310,6 +310,13 @@ class Machine:
         """The mistake to raise for a letter that has no card."""
         return MachineError("I have no card for %r. Train on text that has it. I know these letters: %r" % (letter, "".join(self.letters)))
 
+    def _place(self, letter: str) -> int:
+        """The place of one letter's card. A clear message if it is not one letter, or has no card."""
+        if not isinstance(letter, str) or len(split_letters(letter)) != 1:
+            raise MachineError("I need one letter, not %r." % (letter,))
+        self.check_clue(letter, guessing=False)
+        return self.letters.index(letter)
+
     def cards_only(self, what: str) -> None:
         """Stop with a clear message if this needs cards of the average or joined kind.
 
@@ -341,8 +348,7 @@ class Machine:
             ```
         """
         self.cards_only("answer_card")
-        self.check_clue(letter, guessing=False)
-        return self.brain.answers[self.letters.index(letter)]
+        return self.brain.answers[self._place(letter)]
 
     def pick_up_cards(self, clue: str) -> List[List[float]]:
         """The first step of a guess: one card for each letter of the clue.
@@ -593,7 +599,7 @@ class Machine:
         """The loss averaged over many questions. Training makes it go down.
 
         A counting machine stops at a clue it never read, and a letter it never saw after a clue gives a
-        very large loss (about 100). Use count_right to check one on new text.
+        very large loss (about 690). Use count_right to check one on new text.
 
         Args:
             questions: pairs of (clue, answer), from generate_questions
@@ -701,6 +707,8 @@ class Machine:
             ```
         """
         self.cards_only("show_cards")
+        if not self.letters:
+            raise MachineError("I have no cards yet. Train me first, or give me letters=.")
         _rows(self.letters, self.brain.cards, self.brain.answers)
 
     def explain(self, clue: str, all_letters: bool = False) -> None:
@@ -856,12 +864,12 @@ class Machine:
         """
         self.cards_only("try_change")
         questions = self._check_questions(questions)
-        self.check_clue(letter, guessing=False)
+        place = self._place(letter)
         if card not in ("clue", "answer"):
             raise MachineError('card is "clue" or "answer", not %r.' % (card,))
         if not isinstance(change, (int, float)) or isinstance(change, bool) or not math.isfinite(change):
             raise MachineError("change must be a number, not %r." % (change,))
-        numbers = (self.brain.cards if card == "clue" else self.brain.answers)[self.letters.index(letter)]
+        numbers = (self.brain.cards if card == "clue" else self.brain.answers)[place]
         _whole("number", number, 1)
         if number > len(numbers):
             raise MachineError("This card has %d numbers, so number goes from 1 to %d." % (len(numbers), len(numbers)))
@@ -869,6 +877,8 @@ class Machine:
         try:
             numbers[number - 1] = old + change
             return self.average_loss(questions) - before
+        except OverflowError:
+            raise MachineError("The change is too large for this machine. Try a smaller one, such as 0.01.") from None
         finally:
             numbers[number - 1] = old
 

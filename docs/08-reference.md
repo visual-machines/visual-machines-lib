@@ -206,10 +206,7 @@ average_loss(questions: List[Tuple[str, str]]) -> float
     The loss averaged over many questions. Training makes it go down.
 
     A counting machine stops at a clue it never read, and a letter it never saw after a clue gives a
-    very large loss (about 100). Use count_right to check one on new text.
-
-    A counting machine stops at a clue it never read, and a letter it never saw after a clue gives a
-    very large loss (about 100). Use count_right to check one on new text.
+    very large loss (about 690). Use count_right to check one on new text.
 
     Args:
         questions: pairs of (clue, answer), from generate_questions

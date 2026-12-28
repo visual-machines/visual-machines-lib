@@ -25,12 +25,50 @@ EDITS["machine.py"] = [
      '            ```python\n            Machine(Kinds.TRANSFORMER).load(Models.SANKOFA_8)\n'
      '            # → error: You made a machine with kind transformer, but "sankofa-8" has kind joined...\n            ```\n', ''),
 ]
+# Settings that only the other kinds use: the copy says so, and does not name those kinds in its help.
+EDITS["machine.py"] += [
+    ("        heads: attention kinds: how many looks side by side\n        blocks: transformer: how many blocks\n",
+     "        heads, blocks: not used by these three machines\n"),
+    ("(42, or 1 for attention and\n            transformer). Same seed,", "(42 unless you\n            change it). Same seed,"),
+    ("is added up, then every number moves one step against its blame. For attention and transformer, one\n"
+     "        change does the same with 32 short pieces of the text.\n", "is added up, then every number moves one step against its blame.\n"),
+    ("changes: attention and transformer: how many changes, each from 32 pieces of text (500)", "changes: not used by these three machines"),
+    ("            attention and transformer give back the loss of the last 100 changes; the others give nothing\n", "            nothing\n"),
+    ("memory: attention kinds: also keep what is needed to carry on training exactly", "memory: not used by these three machines"),
+    ('        if kind == "attention" and blocks not in (None, 1):\n'
+     '            raise MachineError("An attention machine has one look. For more blocks, make a transformer.")\n', ""),
+    ('self.brain.state(memory) if self.kind in ("attention", "transformer") else self.brain.state()', "self.brain.state()"),
+]
 EDITS["files.py"] = [("Which of the five machines", "Which of the three machines"),
                      ('        kind_of({"kind": "transformer"})    # → \'transformer\'\n', '')]
 EDITS["__init__.py"] = [("the five kinds of machine", "the three kinds of machine"),
                         ("from machine.parts.maths import softmax", "from machine.shares import turn_into_shares")]
 EDITS["shapes.py"] = [("    from .kinds.attention import Brain as AttentionBrain\n", ""),
-                      ('"CountingBrain", "AttentionBrain"]', '"CountingBrain"]')]
+                      ('"CountingBrain", "AttentionBrain"]', '"CountingBrain"]'),
+                      ("""class LookBack(Protocol):
+    \"""Sends blame back through one look. shares says who looked where: head, then letter.\"""
+    shares: List[Grid]
+
+    def __call__(self, blame: Grid) -> Grid: ...
+
+
+class StackBack(Protocol):
+    \"""Sends blame back through a whole transformer. shares has one entry for each block.\"""
+    shares: List[List[Grid]]
+
+    def __call__(self, blame: Grid) -> Grid: ...
+
+
+RunBack = Union[LookBack, StackBack]
+
+Memory = TypedDict("Memory", {"m": List[Grid], "s": List[Grid], "picker": List[int]})
+
+""", ""),
+                      ("    from typing import Protocol, TypedDict\n", "    from typing import TypedDict\n"),
+                      ("has neither\n    Protocol, TypedDict = object, lambda", "does not have it\n    TypedDict = lambda"),
+                      ("Back = Callable[[Grid], Grid]                        # sends blame backwards through one step\n", ""),
+                      (""""shorter_clues": bool, "size": int, "heads": int, "blocks": int, "seed": int, "changes": int, "tables": List[Grid], "memory": Memory,""",
+                       """"shorter_clues": bool, "seed": int,""")]
 EDITS["kinds/__init__.py"].append(('"counting", "average", "joined", "attention" or "transformer"', '"counting", "average" or "joined"'))
 EDITS["errors.py"] = [("counting, average, joined, attention, transformer", "counting, average, joined")]
 if out.exists():
@@ -46,6 +84,9 @@ for path in sorted((source / "machine").rglob("*")):
         text = text.replace(old, new)
     for word in ("ATTENTION =", "TRANSFORMER ="):
         assert word not in text, name
+    if name.endswith(".py"):                    # the help of the copy must not name what it does not have
+        for word in ("attention", "transformer"):
+            assert word not in text.lower(), "%s still names %s" % (name, word)
     for gone in ("machine.parts", ".parts", "kinds.attention", "kinds.transformer"):
         assert gone not in text, "%s still names %s, which is not in the copy" % (name, gone)
     files["machine/" + name] = text

@@ -207,3 +207,17 @@ class SmallFixes(unittest.TestCase):
 
     def test_percent_right_needs_questions(self):
         self.assertRaises(MachineError, load(Models.SANKOFA_8).percent_right, [])
+
+    def test_one_letter_only(self):
+        machine, two = load("worksheet-one-card"), [("the ", "c")]
+        self.assertRaisesRegex(MachineError, "one letter", machine.answer_card, "th")
+        self.assertRaisesRegex(MachineError, "one letter", machine.try_change, two, "th", 1, 0.01)
+
+    def test_a_change_that_is_too_large(self):
+        machine, two = load("worksheet-one-card"), [("the ", "c")]
+        before = machine.average_loss(two)
+        self.assertRaisesRegex(MachineError, "too large", machine.try_change, two, "t", 1, 1e6)
+        self.assertEqual(machine.average_loss(two), before)
+
+    def test_show_cards_needs_cards(self):
+        self.assertRaisesRegex(MachineError, "no cards yet", Machine().show_cards)
