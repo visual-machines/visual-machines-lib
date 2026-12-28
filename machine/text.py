@@ -81,7 +81,7 @@ def check_text(text: str) -> None:
     """
     if not isinstance(text, str):
         raise MachineError("I need text, such as \"the cat sat.\"")
-    if len(text) < 60 and "\n" not in text and text.endswith((".txt", ".md", ".csv", ".json")):
+    if len(text) < 60 and text.count(" ") < 2 and "\n" not in text and text.endswith((".txt", ".md", ".csv", ".json")):
         raise MachineError('"%s" looks like a file name. Use read_text("%s") first.' % (text, text))
 
 def generate_questions(text: str, lookback: int = 4) -> List[Tuple[str, str]]:
