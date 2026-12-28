@@ -371,24 +371,30 @@ class Machine:
         fit = self.brain.fit(clue) if self.kind in ("average", "joined") else split_letters(clue)[-self.lookback:]
         return [cards[self.letters.index(ch)] for ch in fit]
 
-    def make_pool(self, clue: str) -> List[float]:
+    def make_pool(self, cards: List[List[float]]) -> List[float]:
         """The second step: turn the clue's cards into one list of numbers. 'average' averages them, 'joined' puts them in a row.
 
         Args:
-            clue: the letters to go on from, such as 'the '
+            cards: from pick_up_cards
 
         Returns:
             the pool
 
         Example:
             ```python
-            len(Machine.load(Models.SANKOFA_8).make_pool("the "))    # → 32
+            machine = Machine.load(Models.SANKOFA_8)
+            len(machine.make_pool(machine.pick_up_cards("the ")))    # → 32
             ```
         """
         if self.kind == "counting":
             raise MachineError("A counting machine has no cards, so no pool.")
-        self.check_clue(clue)
-        return self.brain.pool(clue)
+        if isinstance(cards, str):
+            raise MachineError("make_pool takes the cards, not the clue. First cards = machine.pick_up_cards(clue), then machine.make_pool(cards).")
+        if not cards:
+            raise MachineError("make_pool needs at least one card.")
+        if self.kind == "joined" and len(cards) != self.lookback:
+            raise MachineError("A joined machine needs %d cards, and it got %d." % (self.lookback, len(cards)))
+        return self.brain.make_pool(cards)
 
     def score_all(self, pool: List[float]) -> List[float]:
         """The third step: give every letter a score against the pool.
@@ -402,7 +408,7 @@ class Machine:
         Example:
             ```python
             machine = Machine.load(Models.SANKOFA_8)
-            "%.3f" % max(machine.score_all(machine.make_pool("the ")))    # → '7.447'
+            "%.3f" % max(machine.score_all(machine.make_pool(machine.pick_up_cards("the "))))    # → '7.447'
             ```
         """
         if self.kind == "counting":

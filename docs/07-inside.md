@@ -24,7 +24,7 @@ for card in cards:
     pool = (card 1 + card 2 + card 3 + card 4) / 4, number by number
 
 ```python
-pool = machine.make_pool("the ")
+pool = machine.make_pool(machine.pick_up_cards("the "))
 [round(x, 3) for x in pool]       # → [0.272, -0.494]
 round((cards[0][0] + cards[1][0] + cards[2][0] + cards[3][0]) / 4, 3)    # → 0.272
 ```

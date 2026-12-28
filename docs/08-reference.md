@@ -75,13 +75,13 @@ show_cards() -> None
 ## `make_pool`
 
 ```
-make_pool(clue: str) -> List[float]
+make_pool(cards: List[List[float]]) -> List[float]
 ```
 
     The second step: turn the clue's cards into one list of numbers. 'average' averages them, 'joined' puts them in a row.
 
     Args:
-        clue: the letters to go on from, such as 'the '
+        cards: from pick_up_cards
 
     Returns:
         the pool

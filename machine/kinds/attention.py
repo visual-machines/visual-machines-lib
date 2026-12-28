@@ -170,6 +170,17 @@ class Brain:
                 self.places.b[k] = add(self.places.b[k], blame)
         return pools, back_all, back
 
+    def make_pool(self, picked: Grid) -> Vector:
+        """The finished list of the last card, from the clue's cards.
+
+        Args:
+            picked: the clue's cards
+
+        Returns:
+            a list of numbers
+        """
+        return self.run([add(card, place) for card, place in zip(picked, self.places.v)])[0][-1]
+
     def pool(self, clue: str) -> Vector:
         """The finished list of the last letter: what the answer is guessed from.
 

@@ -28,10 +28,10 @@ The average machine cannot tell `"eht "` from `"the "`, because it averages the 
 ```python
 average = Machine(Kinds.AVERAGE, letters=COURSE_LETTERS)
 joined = Machine(Kinds.JOINED, letters=COURSE_LETTERS)
-[round(x, 3) for x in average.make_pool("the ")]
+[round(x, 3) for x in average.make_pool(average.pick_up_cards("the "))]
 # → [0.272, -0.494]
-[round(x, 3) for x in average.make_pool("eht ")]    # → [0.272, -0.494]
-joined.make_pool("the ") == joined.make_pool("eht ")
+[round(x, 3) for x in average.make_pool(average.pick_up_cards("eht "))]    # → [0.272, -0.494]
+joined.make_pool(joined.pick_up_cards("the ")) == joined.make_pool(joined.pick_up_cards("eht "))
 # → False
 ```
 
