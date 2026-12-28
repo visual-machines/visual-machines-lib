@@ -6,6 +6,15 @@ from enum import Enum
 class Models(str, Enum):
     """The machines that come with the library, ready to load. Type Models. to see them all.
 
+    The choices:
+        Models.SANKOFA_8             trained, the one to start with
+        Models.SANKOFA_8_UNTRAINED   the same, before training
+        Models.NO_ORDER_8            trained, but cannot see order
+        Models.ONE_CARD_2            the smallest trained one
+        Models.SANKOFA_TRANSFORMER   a trained transformer
+        Models.WORKSHEET_ONE_CARD    the hand-worked example, one card
+        Models.WORKSHEET_TWO_CARDS   the hand-worked example, two cards
+
     Each one is also its name as text, so Models.SANKOFA_8 and "sankofa-8" do the same.
 
     Example:
