@@ -25,6 +25,14 @@ class Encode(unittest.TestCase):
         for wrong in ("z", "ab", "", 3, -1, 1.5):
             self.assertRaises(MachineError, machine.lookup, wrong)
 
+    def test_spaces_round_a_word(self):
+        machine = Machine(letters=["ann", "had"])
+        for text in ("had ", " had", "had\n"):
+            self.assertEqual(machine.lookup(text), 1)
+
+    def test_decode_reads_ids_once(self):
+        self.assertEqual(Machine(letters="abc").decode(map(int, "201")), "cab")
+
     def test_empty(self):
         machine = Machine(letters="abc")
         self.assertEqual((machine.encode(""), machine.decode([])), ([], ""))

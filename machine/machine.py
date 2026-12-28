@@ -351,6 +351,7 @@ class Machine(Looking):
             Machine(letters="abc").decode([2, 0, 1])    # → 'cab'
             ```
         """
+        ids = list(ids)                             # it is read twice, and may be a one-time iterator
         for i in ids:
             if type(i) is not int or not 0 <= i < len(self.letters):
                 raise MachineError("No letter has the ID %r. I have %d letters, so the IDs start at 0 and stop before %d."
@@ -494,8 +495,9 @@ class Machine(Looking):
         """The place of one letter's card. A clear message if it is not one letter, or has no card."""
         if not isinstance(letter, str) or len(self.split(letter)) != 1:
             raise MachineError("I need one letter, not %r." % (letter,))
-        self.check_clue(letter, guessing=False)
-        return self.letters.index(letter)
+        symbol = self.split(letter)[0]          # on a word machine, without the spaces around the word
+        self.check_clue(symbol, guessing=False)
+        return self.letters.index(symbol)
 
     def cards_only(self, what: str) -> None:
         """Stop with a clear message if this needs cards of the average or joined kind.
