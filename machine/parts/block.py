@@ -2,11 +2,11 @@
 
 from typing import Callable, Tuple
 import random
-from ..shapes import Back, Grid, LookBack
+from ..shapes import Back, Grid, Kept, LookBack
 
 from .maths import add_words
 from .table import Table, random_table
-from .look import look
+from .look import look, look_one
 from .think import think
 from .normalise import normalise
 
@@ -112,5 +112,30 @@ class Block:                                # one block: look, then think
             x, back_think, _ = self.step(x, lambda y: think(y, self.think1, self.think2, self.zero_rule), 1)
         def block_back(x_b: Grid) -> Grid:
             return back_look(back_think(x_b))
-        block_back.shares = work.shares
+        block_back.shares, block_back.look = work.shares, work
         return x, block_back
+
+    def run_one(self, word: Grid, kept: Kept) -> Grid:
+        """Send ONE new word through the block, with the kept labels and contents of the words before it.
+
+        Args:
+            word: the new word, as a row of one word
+            kept: what this block kept. The new label and content are added to it
+
+        Returns:
+            the new list for this word, as a row of one word
+
+        Example:
+            ```python
+            import random
+            from machine.parts.block import Block
+            block, kept = Block(random.Random(1), 4, True, True, heads=2), ([], [])
+            words = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]]
+            [block.run_one([word], kept)[0] for word in words] == block.run(words)[0]    # → True
+            ```
+        """
+        no_blame = lambda b: b              # writing sends no blame back
+        word = self.step(word, lambda y: (look_one(y, self.grids, self.heads, self.divide, kept), no_blame), 0)[0]
+        if self.think_on:
+            word = self.step(word, lambda y: think(y, self.think1, self.think2, self.zero_rule), 1)[0]
+        return word

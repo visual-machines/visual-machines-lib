@@ -2,7 +2,7 @@
 
 from typing import Callable, Dict, List, Sequence, Tuple
 import random
-from ..shapes import Grid, RunBack, SavedMachine, Say, Vector
+from ..shapes import Grid, Kept, LookBack, RunBack, SavedMachine, Say, Vector
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -13,7 +13,7 @@ from ..cards import new_card_random
 from ..errors import MachineError
 from ..parts.maths import add, times, score_all, mix, softmax, biggest
 from ..parts.table import Table, random_table
-from ..parts.look import look
+from ..parts.look import look, look_one
 from ..parts.adam import adam
 from ..learn import change_cards
 
@@ -58,6 +58,7 @@ class Brain:
         self.changes = 0
         self.steps = 0                          # Adam's own count: 0 again if its memory is not saved
         self.picker = type(r)(m.seed + 100)                     # picks the windows of text
+        self.sent = None                        # the way back of the last blame, for machine.look_blame
 
     def build(self, r: random.Random, D: int) -> None:
         """Make the layers that come after the cards: here, the three grids of one look.
@@ -117,6 +118,67 @@ class Brain:
             the words going into the look, and the holder of the grids
         """
         return x, self
+
+    def holders(self) -> list:
+        """What holds the three grids of each block: here only this one.
+
+        Returns:
+            a list of things with .grids
+        """
+        return [self]
+
+    def looks(self, back: RunBack) -> List[LookBack]:
+        """The look's own way back, one for each look. machine.look_blame uses this.
+
+        Args:
+            back: what forward() gave last
+
+        Returns:
+            a list with one function for each look
+        """
+        return [back]
+
+    def nothing_kept(self) -> List[Kept]:
+        """Room for the labels and contents to keep while writing, one pair for each look.
+
+        Returns:
+            a list of (labels, contents), all empty
+        """
+        return [([], []) for _ in range(self.m.blocks * self.m.uses)]
+
+    def read_one(self, i: int, place: int, kept: List[Kept]) -> Vector:
+        """Read ONE new letter. The labels and contents of the letters before it are in kept.
+
+        Args:
+            i: the place of the letter's card
+            place: which letter of the clue it is, from 0
+            kept: from nothing_kept, filled by the letters before
+
+        Returns:
+            the finished list of this letter, the same as pool gives for the whole clue
+
+        Example:
+            ```python
+            m = Machine(Kinds.TRANSFORMER, letters="abc")
+            kept = m.brain.nothing_kept()
+            pools = [m.brain.read_one(i, place, kept) for place, i in enumerate(m.brain.ids("abc"))]
+            pools[-1] == m.brain.pool("abc")    # → True
+            ```
+        """
+        card = self.cards.v[i]
+        return self.run_one([add(card, self.places.v[place]) if self.m.places else list(card)], kept)[0]
+
+    def run_one(self, word: Grid, kept: List[Kept]) -> Grid:
+        """One new word through the look, with what was kept.
+
+        Args:
+            word: the new word, as a row of one word
+            kept: one pair of labels and contents for each look
+
+        Returns:
+            the new list for this word, as a row of one word
+        """
+        return look_one(word, self.grids, self.m.heads, self.m.divide, kept[0])
 
     def trained(self) -> bool:
         """Has it learned anything yet?
@@ -310,7 +372,7 @@ class Brain:
             round(m.brain.add_blame_at([0, 1, 2], {2: 0}), 3)    # → 1.323
             ```
         """
-        pools, back, _ = self.forward(window)
+        pools, back, self.sent = self.forward(window)      # sent: machine.look_blame reads it afterwards
         pool_blames, loss = [], 0.0
         for place, pool in enumerate(pools):
             if place not in answers:
@@ -487,6 +549,8 @@ class Brain:
         off = {name: False for name in self.SWITCHES if not getattr(self.m, name)}
         if off:                             # only what was switched off, so usual files stay as they were
             data["switches"] = off
+        if self.m.uses != 1:
+            data["uses"] = self.m.uses
         if memory:                          # Adam's memory and the picker: to carry on exactly
             state = self.picker.getstate()[1]
             data["memory"] = {"m": [t.m for t in self.tables], "s": [t.s for t in self.tables],

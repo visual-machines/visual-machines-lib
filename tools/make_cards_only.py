@@ -43,6 +43,10 @@ EDITS["machine.py"] += [
     ("from .looking import Looking\n", ""), ("class Machine(Looking):", "class Machine:"),
     ('        if self.brain.TRAIN_WORD == "changes":\n'
      '            return self._train_on_look(questions, rounds, until, changes, guess_from, restart, show)\n', ""),
+    ('        if self.brain.TRAIN_WORD == "changes":\n            return self._blame_look([(clue, answer)])\n', ""),
+    ('        if self.brain.TRAIN_WORD == "changes":\n            return self._blame_look(questions)\n', ""),
+    ('        if self.brain.TRAIN_WORD == "changes":\n            return self._change_look(blame)\n', ""),
+    ('        if looks:\n            scores = self._scorer(keep)     # it also counts the multiplications\n', ""),
 ]
 EDITS["files.py"] = [("Which of the five machines", "Which of the three machines"),
                      ('        kind_of({"kind": "transformer"})    # → \'transformer\'\n', '')]
@@ -51,15 +55,18 @@ EDITS["__init__.py"] = [("the five kinds of machine", "the three kinds of machin
 EDITS["shapes.py"] = [("    from .kinds.attention import Brain as AttentionBrain\n", ""),
                       ('"CountingBrain", "AttentionBrain"]', '"CountingBrain"]'),
                       ("""class LookBack(Protocol):
-    \"""Sends blame back through one look. shares says who looked where: head, then letter.\"""
+    \"""Sends blame back through one look. shares says who looked where: head, then letter.
+    given is the blame that came in, once it was sent back.\"""
     shares: List[Grid]
+    given: Grid
 
     def __call__(self, blame: Grid) -> Grid: ...
 
 
 class StackBack(Protocol):
-    \"""Sends blame back through a whole transformer. shares has one entry for each block.\"""
+    \"""Sends blame back through a whole transformer. shares and looks have one entry for each look.\"""
     shares: List[List[Grid]]
+    looks: List[LookBack]
 
     def __call__(self, blame: Grid) -> Grid: ...
 
@@ -71,6 +78,7 @@ Memory = TypedDict("Memory", {"m": List[Grid], "s": List[Grid], "picker": List[i
 """, ""),
                       ("    from typing import Protocol, TypedDict\n", "    from typing import TypedDict\n"),
                       ("has neither\n    Protocol, TypedDict = object, lambda", "does not have it\n    TypedDict = lambda"),
+                      ("Kept = Tuple[Grid, Grid]                             # the labels and the contents of the words already read\n", ""),
                       ("Back = Callable[[Grid], Grid]                        # sends blame backwards through one step\n", ""),
                       (""""shorter_clues": bool, "size": int, "heads": int, "blocks": int, "seed": int, "changes": int, "tables": List[Grid], "memory": Memory,""",
                        """"shorter_clues": bool, "seed": int,""")]

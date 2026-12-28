@@ -162,7 +162,7 @@ guess(clue: str) -> str
 ## `write`
 
 ```
-write(start: str, length: int = 50, temperature: Optional[float] = None, seed: int = 7) -> str
+write(start: str, length: int = 50, temperature: Optional[float] = None, seed: int = 7, keep: bool = False) -> str
 ```
 
     Write on: guess a letter, add it, guess again.
@@ -178,6 +178,10 @@ write(start: str, length: int = 50, temperature: Optional[float] = None, seed: i
         seed: only matters when you give a temperature. Picking by chance needs dice, and the seed
             says which rolls you get (7 unless you change it). Same seed: the same text every run.
             Another seed: another text from the same machine.
+        keep: machines that look back: keep the labels and contents of the letters already read, and
+            read only the new letter (a KV cache). The text is the same, with less work. A text longer
+            than lookback moves every letter to a new place, so from there all is read again.
+            Afterwards machine.multiplications says how much work each letter took
 
     Returns:
         the start and what was written
@@ -260,16 +264,70 @@ explain(clue: str, all_letters: bool = False) -> None
         all_letters: print the score and share of every letter, in the order of machine.letters,
             each with 4 decimals. A counting machine always shows all it counted
 
+## `look`
+
+```
+look(clue: str, block: int = 1, head: int = 1) -> Dict[str, list]
+```
+
+    One look at one clue, as numbers. (attention and transformer)
+
+    Args:
+        clue: some letters, or words for a word machine
+        block: which block, from 1. With uses=2 the second time through counts on
+        head: which head, from 1
+
+    Returns:
+        "letters": the clue's symbols; "asks", "labels", "contents": one list of numbers for each symbol;
+        "scores" and "shares": for each symbol that asks, one number for each symbol it may look at
+
+## `show_look`
+
+```
+show_look(clue: str, block: int = 1, head: int = 1) -> None
+```
+
+    Print one look: what the last symbol asks, and the label, content, score and share of each it looks at.
+
+    Args:
+        clue: some letters, or words for a word machine
+        block: which block, from 1
+        head: which head, from 1
+
+## `look_blame`
+
+```
+look_blame(clue: str, answer: str, block: int = 1, head: int = 1) -> Dict[str, list]
+```
+
+    How the blame of one wrong guess goes back through one look, step by step, as numbers.
+
+    It goes with look, which gives the numbers on the way forward. Nothing is changed.
+
+    Args:
+        clue: some letters, or words for a word machine
+        answer: the right next one
+        block: which block, from 1. With uses=2 the second time through counts on
+        head: which head, from 1
+
+    Returns:
+        "letters": the clue's symbols; "pools": the blame on what each symbol took from the look;
+        "pulls": for each symbol that asks, content · pool blame of each symbol it looks at;
+        "averages": the average pull of each symbol that asks, by its shares;
+        "scores": the blame of each look score, share x (pull - average pull);
+        "asks", "labels", "contents": the blame of each symbol's ask, label and content
+
 ## `find_blame`
 
 ```
 find_blame(clue: str, answer: str) -> Blame
 ```
 
-    Which numbers are to blame for a wrong guess? (average and joined machines)
+    Which numbers are to blame for a wrong guess? (every machine with cards)
 
     The blame says which way each number should move, and how much: a positive blame means make the
     number smaller. change_cards then moves them. A counting machine has no cards, so no blame.
+    On the machines that look back, blame.grid("ask") gives the blame of a whole grid.
 
     Args:
         clue: the letters to go on from, such as 'the '
@@ -304,13 +362,44 @@ show() -> None
 
     With two cards for every letter, a row holds the blame of the clue card and then of the answer card.
 
+## `LookBlame.grid`
+
+```
+grid(name: str, block: int = 1) -> List[List[float]]
+```
+
+    The average blame of one grid.
+
+    With uses=2 a block is used twice, and this is the blame of both times added up.
+
+    Args:
+        name: "ask", "label" or "content"
+        block: which block, from 1
+
+    Returns:
+        a grid of the same size: one row for each number of a card
+
+## `LookBlame.of_place`
+
+```
+of_place(place: int) -> List[float]
+```
+
+    The average blame of one place card. With places=False it is all 0.
+
+    Args:
+        place: 1 is the first letter of the clue
+
+    Returns:
+        a list of numbers
+
 ## `add_up_blame`
 
 ```
 add_up_blame(questions: List[Tuple[str, str]]) -> Blame
 ```
 
-    The blame of many questions, added up. (average and joined machines)
+    The blame of many questions, added up. (every machine with cards)
 
     Args:
         questions: pairs of (clue, answer), from generate_questions
@@ -332,13 +421,13 @@ change_cards(blame: Blame) -> None
 ## `try_change`
 
 ```
-try_change(questions: List[Tuple[str, str]], letter: str, number: int, change: float, card: str = clue) -> float
+try_change(questions: List[Tuple[str, str]], letter: Union[str, int], number: int, change: float, card: str = clue, grid: Optional[str] = None, block: int = 1) -> float
 ```
 
     Add a little to one number on one card, see how far the average loss moves, and put the number back.
 
     This checks a blame by measuring: the answer should be close to blame x change. The machine is
-    the same afterwards as it was before. (average and joined machines)
+    the same afterwards as it was before. (every machine with cards)
 
     Args:
         questions: pairs of (clue, answer), from generate_questions
@@ -346,6 +435,9 @@ try_change(questions: List[Tuple[str, str]], letter: str, number: int, change: f
         number: which number on the card, counting from 1 (1 is the first, as in card[0])
         change: how much to add, such as 0.01
         card: "clue" or "answer". With one card per letter they are the same card
+        grid: machines that look back: "ask", "label" or "content", to change a number of that grid.
+            Then letter is the row of the grid, counting from 1, and number is the column
+        block: which block's grid, from 1
 
     Returns:
         the average loss with the change, minus the average loss without it
@@ -380,7 +472,7 @@ train(text: str, rounds: Optional[int] = None, changes: Optional[int] = None, sh
 ## `train_on`
 
 ```
-train_on(questions: List[Tuple[str, str]], rounds: Optional[int] = None, until: Optional[int] = None) -> None
+train_on(questions: List[Tuple[str, str]], rounds: Optional[int] = None, until: Optional[int] = None, changes: Optional[int] = None, guess_from: Optional[int] = None, restart: bool = False, show: bool = False) -> Optional[float]
 ```
 
     Learn from questions that you picked yourself, as on the worksheets.
@@ -393,6 +485,16 @@ train_on(questions: List[Tuple[str, str]], rounds: Optional[int] = None, until: 
         rounds: average and joined: how many changes (1)
         until: average and joined, in place of rounds: train until this many rounds are done in
             total. A loaded machine starts from its saved count
+        changes: machines that look back: how many changes, each from 32 of your questions picked by
+            chance, as train does. With rounds= instead, every change reads every question and takes a
+            plain step: new = old - step x average blame
+        guess_from: machines that look back: give texts in place of questions, and every place from
+            this one on (1 is the first) guesses what comes next
+        restart: machines that look back: forget what Adam remembered and start the dice again
+        show: machines that look back: print the loss as it goes
+
+    Returns:
+        with changes=, the loss of the last 100 changes; otherwise nothing
 
     A counting machine counts the answer after each clue, once. It has no rounds.
 

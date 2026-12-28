@@ -60,6 +60,8 @@ def times(a: Vector, k: float) -> Vector:                            # every num
     """
     return [x * k for x in a]
 
+multiplications = 0                     # how many dot has done so far. machine.write reads it before and after a guess
+
 def dot(a: Vector, b: Vector) -> float:                              # multiply the pairs and add them
     """Multiply place by place, then add it all up: one number that says how alike two lists point.
 
@@ -76,6 +78,8 @@ def dot(a: Vector, b: Vector) -> float:                              # multiply 
         dot([1, 2, 3], [10, 20, 30])      # → 140
         ```
     """
+    global multiplications
+    multiplications += len(a)
     return sum(map(mul, a, b))
 
 def add_words(x: Grid, y: Grid) -> Grid:                        # add two lists of words, number by number

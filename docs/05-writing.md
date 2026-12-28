@@ -48,6 +48,20 @@ machine.write("the ", 40, temperature=1.5, seed=3)
 # → 'the cat ia bal. the mat.\nthe ere.fthendrg an'
 ```
 
+## Keep the work
+
+A machine that looks back makes a label and a content for every letter. With `keep=True` it keeps them, and reads only the new letter. The text is the same, with less work. This store is called a KV cache.
+
+```python
+looker = Machine.load(Models.SANKOFA_TRANSFORMER)
+looker.write("t", 7)    # → 'the old '
+looker.multiplications    # → [6080, 11840, 17664, 23552, 29504, 35520, 41600]
+looker.write("t", 7, keep=True)    # → 'the old '
+looker.multiplications    # → [6080, 6144, 6208, 6272, 6336, 6400, 6464]
+```
+
+A text longer than `lookback` moves every letter to a new place, so from there the machine reads all of it again.
+
 ## The catch
 
 The seed does nothing without a temperature, because then nothing is picked by chance. And good looking text does not mean the machine understands it: it only learned which letters follow which.

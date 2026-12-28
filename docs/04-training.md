@@ -92,12 +92,6 @@ new = fresh.generate_questions(text[300:])
 print(fresh.count_right(new), "of", len(new))    # → 60 of 105
 ```
 
-## What we did
-
-We measured how wrong one guess was, trained a machine, counted its right answers, and tested another one on text it had not read.
-
-Next: [guessing and writing](05-writing.md).
-
 ## Questions you pick, on the machines that look back
 
 `train_on` also works on the attention and transformer machines. A clue is guessed at its last place only.
@@ -129,3 +123,37 @@ from machine import *
 machine = Machine(Kinds.TRANSFORMER, letters="abc", blocks=1, add=False, normalise=False)
 machine.look("abc")["letters"]    # → ['a', 'b', 'c']
 ```
+
+`uses=2` goes through the same blocks twice. The machine keeps the same count of numbers:
+
+```python
+once = Machine(Kinds.TRANSFORMER, letters="abc", blocks=1)
+twice = Machine(Kinds.TRANSFORMER, letters="abc", blocks=1, uses=2)
+once.brain.size() == twice.brain.size()    # → True
+len(twice.look("abc", block=2)["shares"])    # → 3
+```
+
+## The blame of the grids
+
+`find_blame`, `add_up_blame`, `change_cards` and `try_change` also work on the machines that look back.
+`blame.grid("content")` is the blame of a whole grid, and `look_blame` shows the steps in between.
+
+```python
+from machine import *
+machine = Machine(Kinds.ATTENTION, letters="abc", numbers_per_card=2, heads=1, places=False, step=0.5)
+question = [("abc", "a")]
+blame = machine.add_up_blame(question)
+moved = machine.try_change(question, 1, 1, 0.0001, grid="content")      # row 1, number 1
+abs(moved - 0.0001 * blame.grid("content")[0][0]) < 1e-8    # → True
+list(machine.look_blame("abc", "a"))
+# → ['letters', 'pools', 'pulls', 'averages', 'scores', 'asks', 'labels', 'contents']
+before = machine.average_loss(question)
+machine.change_cards(blame)
+machine.average_loss(question) < before    # → True
+```
+
+## What we did
+
+We measured how wrong one guess was, trained a machine, counted its right answers, and tested another one on text it had not read.
+
+Next: [guessing and writing](05-writing.md).

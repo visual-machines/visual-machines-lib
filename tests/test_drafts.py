@@ -1,5 +1,6 @@
 # Words as symbols, train_on for the machines that look back, their switches, and look.
-import os, subprocess, sys, tempfile, unittest
+import io, os, subprocess, sys, tempfile, unittest
+from contextlib import redirect_stdout
 from machine import COURSE_LETTERS, Kinds, Machine, MachineError, load
 
 WORDS = ["sam", "ann", "tom", "taco", "curry", "salad"]
@@ -37,6 +38,22 @@ class Words(unittest.TestCase):
             again = load(path)
         self.assertEqual(again.letters, WORDS)
         self.assertEqual(again.shares(STORIES[0][0]), m.shares(STORIES[0][0]))
+
+
+    def test_a_blank_clue_changes_nothing(self):
+        for kind in ("average", "attention"):
+            m = Machine(kind, letters=WORDS)
+            before = m.brain.state()
+            with self.assertRaises(MachineError):
+                m.train_on([("  ", "taco")])
+            with self.assertRaisesRegex(MachineError, "at least one word"):
+                m.guess("  ")
+            self.assertEqual(m.brain.state(), before)
+
+    def test_a_word_has_no_space_in_it(self):
+        for wrong in ("ann had", "", 3):
+            with self.assertRaisesRegex(MachineError, "no space"):
+                Machine(letters=["ann", wrong])
 
 
 class TrainOn(unittest.TestCase):
@@ -120,6 +137,147 @@ class Look(unittest.TestCase):
                 self.assertEqual(m.look("abc", block, head)["shares"], back.shares[block - 1][head - 1])
         with self.assertRaisesRegex(MachineError, "2 block"):
             m.look("abc", block=3)
+
+
+KINDS_THAT_LOOK = [("attention", {}), ("attention", {"places": False, "mask": False, "divide": False}), ("transformer", {}),
+                   ("transformer", {"blocks": 1, "uses": 2}), ("transformer", {"think": False, "add": False}),
+                   ("transformer", {"normalise": False, "zero_rule": False})]
+
+
+def small(kind, extra, **more):
+    m = Machine(kind, **{**dict(letters=WORDS, lookback=7, numbers_per_card=4, heads=2, step=0.5), **extra, **more})
+    m._warned = True
+    return m
+
+
+class BlameOnGrids(unittest.TestCase):
+    def test_every_blame_is_what_measuring_gives(self):
+        for kind, extra in KINDS_THAT_LOOK:
+            m = small(kind, extra)
+            blame = m.add_up_blame(STORIES)
+            for t, pile in zip(m.brain.tables, blame.tables):
+                for row, blames in zip(t.v, pile):
+                    for d in (0, 3):
+                        old = row[d]
+                        row[d] = old + 1e-5
+                        up = m.average_loss(STORIES)
+                        row[d] = old - 1e-5
+                        down = m.average_loss(STORIES)
+                        row[d] = old
+                        self.assertAlmostEqual((up - down) / 2e-5, blames[d] / 3, places=6)
+
+    def test_change_cards_is_one_round_of_train_on(self):
+        for kind, extra in KINDS_THAT_LOOK:
+            one, two = small(kind, extra), small(kind, extra)
+            one.change_cards(one.add_up_blame(STORIES))
+            two.train_on(STORIES, rounds=1)
+            self.assertEqual(one.brain.state(), two.brain.state())
+
+    def test_try_change_on_a_grid_and_on_cards(self):
+        m = small("transformer", {})
+        blame, before = m.add_up_blame(STORIES), m.brain.state()
+        for name in ("ask", "label", "content"):
+            moved = m.try_change(STORIES, 2, 3, 1e-5, grid=name, block=2)
+            self.assertAlmostEqual(moved, 1e-5 * blame.grid(name, 2)[1][2], places=9)
+        self.assertAlmostEqual(m.try_change(STORIES, "ann", 1, 1e-5), 1e-5 * blame.of("ann")[0], places=9)
+        self.assertAlmostEqual(m.try_change(STORIES, "taco", 1, 1e-5, card="answer"), 1e-5 * blame.of_answer("taco")[0], places=9)
+        self.assertEqual(m.brain.state(), before)
+
+    def test_look_blame_gives_the_grids(self):
+        for kind, extra in KINDS_THAT_LOOK[:2]:          # one look: a grid's blame is card number x result blame
+            m = small(kind, extra)
+            clue, answer = STORIES[0]
+            blame = m.find_blame(clue, answer)
+            x = m.brain.inputs(m.pick_up_cards(clue))
+            for head in (1, 2):
+                steps = m.look_blame(clue, answer, head=head)
+                for name in ("ask", "label", "content"):
+                    for a in range(4):
+                        for d in range(2):
+                            made = sum(word[a] * b[d] for word, b in zip(x, steps[name + "s"]))
+                            self.assertAlmostEqual(made, blame.grid(name)[a][2 * (head - 1) + d], places=12)
+
+    def test_mistakes(self):
+        m = small("attention", {})
+        blame = m.find_blame(*STORIES[0])
+        for wrong in (lambda: blame.grid("name"), lambda: blame.grid("ask", 2), lambda: blame.of("pizza"),
+                      lambda: blame.of_place(8), lambda: m.try_change(STORIES, 5, 1, 0.1, grid="ask"),
+                      lambda: m.change_cards(Machine(letters="ab").find_blame("a", "b")),
+                      lambda: Machine(letters="ab").try_change([("a", "b")], 1, 1, 0.1, grid="ask"),
+                      lambda: Machine(Kinds.COUNTING).find_blame("a", "b")):
+            with self.assertRaises(MachineError):
+                wrong()
+
+
+class KeptWork(unittest.TestCase):
+    def test_the_same_text_with_less_work(self):
+        for kind, extra in KINDS_THAT_LOOK:
+            if extra.get("mask") is False:
+                extra = {**extra, "mask": True}
+            m = small(kind, extra)
+            for temperature in (None, 1.0):
+                plain, much = m.write("sam ann", 9, temperature), m.multiplications
+                kept, little = m.write("sam ann", 9, temperature, keep=True), m.multiplications
+                self.assertEqual(plain, kept)
+                self.assertEqual(len(much), 9)
+                self.assertEqual(much[0], little[0])                # the first time everything is read
+                self.assertTrue(all(b < a for a, b in zip(much[1:6], little[1:6])))
+                self.assertEqual(much[6:], little[6:])              # past lookback all is read again
+
+    def test_the_numbers_of_the_article(self):
+        m = Machine(Kinds.TRANSFORMER, letters=COURSE_LETTERS)
+        m._warned = True
+        m.write("t", 7)
+        self.assertEqual(m.multiplications, [6080, 11840, 17664, 23552, 29504, 35520, 41600])
+        m.write("t", 7, keep=True)
+        self.assertEqual(m.multiplications, [6080, 6144, 6208, 6272, 6336, 6400, 6464])
+        self.assertEqual(m.kept, 7 * 2 * 2 * 16)
+
+    def test_what_cannot_keep(self):
+        with self.assertRaisesRegex(MachineError, "mask=False"):
+            Machine("attention", letters="abc", mask=False).write("a", 1, keep=True)
+        with self.assertRaisesRegex(MachineError, "nothing to keep"):
+            Machine(letters="abc").write("a", 1, keep=True)
+
+
+class SameBlockTwice(unittest.TestCase):
+    def test_size_and_way_through(self):
+        once, twice = small("transformer", {"blocks": 1}), small("transformer", {"blocks": 1, "uses": 2})
+        self.assertEqual(once.brain.size(), twice.brain.size())
+        self.assertEqual(once.brain.state()["tables"], twice.brain.state()["tables"])
+        self.assertNotIn("uses", repr(once) + str(once.brain.state()))
+        self.assertIn("uses=2", repr(twice))
+        two = small("transformer", {"blocks": 2})               # two blocks with the same numbers do the same
+        block = twice.brain.stack[0]
+        two.brain.stack = [block, block]
+        two.brain.order = two.brain.stack
+        for mine, other in zip((two.brain.cards, two.brain.places, two.brain.answers), twice.brain.tables):
+            mine.v = other.v
+        self.assertEqual(two.brain.scores("sam ann"), twice.brain.scores("sam ann"))
+        self.assertNotEqual(once.brain.scores("sam ann"), twice.brain.scores("sam ann"))
+        self.assertEqual(len(twice.look("sam ann", block=2)["shares"]), 2)
+        with self.assertRaisesRegex(MachineError, "used 2 times"):
+            twice.look("sam ann", block=3)
+
+    def test_save_load_and_mistakes(self):
+        m = small("transformer", {"blocks": 1, "uses": 2})
+        m.train_on(STORIES, changes=2)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "u.json")
+            m.save(path)
+            again = load(path)
+        self.assertEqual(again.uses, 2)
+        self.assertEqual(again.brain.scores("sam ann"), m.brain.scores("sam ann"))
+        for kind, uses in (("attention", 2), ("average", 1), ("transformer", 0)):
+            with self.assertRaises(MachineError):
+                Machine(kind, letters="abc", uses=uses)
+
+    def test_show_prints(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            small("transformer", {"blocks": 1, "uses": 2}).find_blame(*STORIES[0]).show()
+        self.assertEqual(out.getvalue().count("grid"), 3)
+
 
 class CardsCopy(unittest.TestCase):
     def test_the_three_machine_copy_can_still_be_made(self):

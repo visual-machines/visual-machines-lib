@@ -6,7 +6,7 @@ import copy, math, operator, random
 from pathlib import Path
 import functools
 import os
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, Union
 
 from .kind_names import Kinds
 from . import files
@@ -99,6 +99,8 @@ class Machine(Looking):
         think: with blocks: a think step after every look (True)
         zero_rule: with blocks: in the think step, a number below 0 becomes 0 (True)
         add: with blocks: add what came in back onto what a step made (True)
+        uses: with blocks: go through the same blocks this many times (1). The machine keeps the same
+            count of numbers, because every time uses the same ones
         normalise: with blocks: bring every list of numbers to a usual size before a step (True)
         shorter_clues: counting only. When it has never seen a clue, it drops letters from the front of
             the clue until it finds one it has seen (at least one letter)
@@ -146,14 +148,14 @@ class Machine(Looking):
                  step: Optional[float] = None, seed: Optional[int] = None, letters: Optional[str] = None,
                  shorter_clues: Optional[bool] = None, places: Optional[bool] = None, mask: Optional[bool] = None,
                  divide: Optional[bool] = None, think: Optional[bool] = None, zero_rule: Optional[bool] = None,
-                 add: Optional[bool] = None, normalise: Optional[bool] = None) -> None:
+                 add: Optional[bool] = None, normalise: Optional[bool] = None, uses: Optional[int] = None) -> None:
         switches = dict(places=places, mask=mask, divide=divide, think=think, zero_rule=zero_rule, add=add,
                         normalise=normalise)
         # what you chose yourself, so that load can tell you if a saved machine does not fit it
         self._chosen = {name: value for name, value in (("kind", kind and str(kind)), ("lookback", lookback),
                         ("numbers_per_card", numbers_per_card), ("cards_per_letter", cards_per_letter),
                         ("heads", heads), ("blocks", blocks), ("step", step), ("seed", seed),
-                        ("shorter_clues", shorter_clues)) + tuple(switches.items()) if value is not None}
+                        ("shorter_clues", shorter_clues), ("uses", uses)) + tuple(switches.items()) if value is not None}
         kind = str(kind or Kinds.AVERAGE)    # Kinds.JOINED and "joined" are the same
         if kind.lower() in KINDS:
             kind = kind.lower()
@@ -164,7 +166,7 @@ class Machine(Looking):
             seed = blocks = None            # old files may hold values a new machine may not choose
         for name, value, least in (("lookback", lookback, 1), ("numbers_per_card", numbers_per_card, 1),
                                    ("cards_per_letter", cards_per_letter, 1), ("heads", heads, 1),
-                                   ("blocks", blocks, 1), ("seed", seed, 0)):
+                                   ("blocks", blocks, 1), ("seed", seed, 0), ("uses", uses, 1)):
             if value is not None:
                 _whole(name, value, least)
         if cards_per_letter not in (None, 1, 2):
@@ -190,6 +192,9 @@ class Machine(Looking):
         Brain = load_kind(kind)
         self.kind = kind
         self.letters = list(dict.fromkeys(split_letters(letters or "") if isinstance(letters or "", str) else letters))
+        for s in self.letters:
+            if not isinstance(s, str) or not s or (len(split_letters(s)) > 1 and s.split() != [s]):
+                raise MachineError("In letters, each one is a letter or a word with no space in it, not %r." % (s,))
         self._Brain, self._given_letters = Brain, letters is not None
         self._chose_letters = letters is not None
         given = dict(lookback=lookback, numbers_per_card=numbers_per_card, cards_per_letter=cards_per_letter,
@@ -198,6 +203,9 @@ class Machine(Looking):
             if value is not None and name not in Brain.DEFAULTS and name != "step":
                 raise MachineError("%s machine has no setting called %s." % (_a(kind).capitalize(), name))
             setattr(self, name, value if value is not None else Brain.DEFAULTS.get(name))
+        if uses is not None and "uses" not in getattr(Brain, "MORE", ()):
+            raise MachineError("%s machine has no setting called uses." % _a(kind).capitalize())
+        self.uses = uses or 1
         has = getattr(Brain, "SWITCHES", ())
         for name, value in switches.items():
             if value is not None and name not in has:
@@ -227,6 +235,8 @@ class Machine(Looking):
             settings += ", step=%s" % self.step
         if self.shorter_clues:
             settings += ", shorter_clues=True"
+        if self.uses != 1:
+            settings += ", uses=%d" % self.uses
         settings += "".join(", %s=False" % n for n in getattr(self.brain, "SWITCHES", ()) if not getattr(self, n))
         what = "counts" if self.kind == "counting" else "numbers"
         size = "%d %s" % (self.brain.size(), what) if self.letters else "no cards until it reads some text"
@@ -362,6 +372,8 @@ class Machine(Looking):
             raise MachineError("Give me at least one letter.")
         if not self.letters:
             raise MachineError("I have not seen any text yet. Train me first, or give me letters=.")
+        if not self.split(clue):            # only spaces, on a word machine
+            raise MachineError("Give me at least one word.")
         for ch in self.split(clue):
             if guessing and self.shorter_clues:
                 break                       # it cuts the clue shorter, past a letter it never saw
@@ -558,7 +570,8 @@ class Machine(Looking):
         self.check_clue(clue)
         return self.brain.guess(clue)
 
-    def write(self, start: str, length: int = 50, temperature: Optional[float] = None, seed: int = 7) -> str:
+    def write(self, start: str, length: int = 50, temperature: Optional[float] = None, seed: int = 7,
+              keep: bool = False) -> str:
         """Write on: guess a letter, add it, guess again.
 
         It is guess, over and over. Without a temperature it always takes the biggest share, which often
@@ -572,6 +585,10 @@ class Machine(Looking):
             seed: only matters when you give a temperature. Picking by chance needs dice, and the seed
                 says which rolls you get (7 unless you change it). Same seed: the same text every run.
                 Another seed: another text from the same machine.
+            keep: machines that look back: keep the labels and contents of the letters already read, and
+                read only the new letter (a KV cache). The text is the same, with less work. A text longer
+                than lookback moves every letter to a new place, so from there all is read again.
+                Afterwards machine.multiplications says how much work each letter took
 
         Returns:
             the start and what was written
@@ -611,14 +628,20 @@ class Machine(Looking):
         if temperature is not None and temperature < 1e-6:
             temperature = None                  # so cold that it always takes the likeliest letter
         self.check_clue(start)
+        scores = self.brain.scores
+        looks = self.brain.TRAIN_WORD == "changes"
+        if keep and not looks:
+            raise MachineError("%s machine has nothing to keep." % _a(self.kind).capitalize())
+        if looks:
+            scores = self._scorer(keep)     # it also counts the multiplications
         r = random.Random(seed)             # writing has its own random numbers, so training is not disturbed
         symbols = list(self.split(start))     # kept one by one: two halves of a flag must not join up
         for _ in range(length):
             try:
                 if not temperature:
-                    symbols.append(self.brain.guess(symbols))
+                    symbols.append(self.letters[biggest(scores(symbols))] if looks else self.brain.guess(symbols))
                 else:
-                    scaled = [s / temperature for s in self.brain.scores(symbols)]
+                    scaled = [s / temperature for s in scores(symbols)]
                     top = max(scaled)
                     if not -700 < top < 700:        # too big to raise e to: moving them all alike keeps the shares
                         scaled = [s - top for s in scaled]
@@ -838,10 +861,11 @@ class Machine(Looking):
 
     # --- learning ---
     def find_blame(self, clue: str, answer: str) -> "Blame":
-        """Which numbers are to blame for a wrong guess? (average and joined machines)
+        """Which numbers are to blame for a wrong guess? (every machine with cards)
 
         The blame says which way each number should move, and how much: a positive blame means make the
         number smaller. change_cards then moves them. A counting machine has no cards, so no blame.
+        On the machines that look back, blame.grid("ask") gives the blame of a whole grid.
 
         Args:
             clue: the letters to go on from, such as 'the '
@@ -866,6 +890,8 @@ class Machine(Looking):
             machine.how_wrong("the ", "c") < before    # → True
             ```
         """
+        if self.brain.TRAIN_WORD == "changes":
+            return self._blame_look([(clue, answer)])
         self.cards_only("find_blame")
         self._check_questions([(clue, answer)])
         self.check_clue(clue, guessing=False)
@@ -874,7 +900,7 @@ class Machine(Looking):
         return Blame(self.letters, clue_pile, answer_pile, 1)
 
     def add_up_blame(self, questions: Questions) -> "Blame":
-        """The blame of many questions, added up. (average and joined machines)
+        """The blame of many questions, added up. (every machine with cards)
 
         Args:
             questions: pairs of (clue, answer), from generate_questions
@@ -887,6 +913,8 @@ class Machine(Looking):
             Machine.load(Models.SANKOFA_8).add_up_blame([("the ", "c"), ("he d", "t")]).count    # → 2
             ```
         """
+        if self.brain.TRAIN_WORD == "changes":
+            return self._blame_look(questions)
         self.cards_only("add_up_blame")
         questions = self._check_questions(questions)
         clue_pile, answer_pile, _, _ = self.brain.find_blame(self.brain.groups(questions))
@@ -906,15 +934,18 @@ class Machine(Looking):
             machine.how_wrong("the ", "c") < before    # → True
             ```
         """
+        if self.brain.TRAIN_WORD == "changes":
+            return self._change_look(blame)
         self.cards_only("change_cards")
         self.brain.change(blame.cards, blame.answers, blame.count)
         self.brain.rounds_done += 1
 
-    def try_change(self, questions: Questions, letter: str, number: int, change: float, card: str = "clue") -> float:
+    def try_change(self, questions: Questions, letter: Union[str, int], number: int, change: float, card: str = "clue",
+                   grid: Optional[str] = None, block: int = 1) -> float:
         """Add a little to one number on one card, see how far the average loss moves, and put the number back.
 
         This checks a blame by measuring: the answer should be close to blame x change. The machine is
-        the same afterwards as it was before. (average and joined machines)
+        the same afterwards as it was before. (every machine with cards)
 
         Args:
             questions: pairs of (clue, answer), from generate_questions
@@ -922,6 +953,9 @@ class Machine(Looking):
             number: which number on the card, counting from 1 (1 is the first, as in card[0])
             change: how much to add, such as 0.01
             card: "clue" or "answer". With one card per letter they are the same card
+            grid: machines that look back: "ask", "label" or "content", to change a number of that grid.
+                Then letter is the row of the grid, counting from 1, and number is the column
+            block: which block's grid, from 1
 
         Returns:
             the average loss with the change, minus the average loss without it
@@ -934,17 +968,26 @@ class Machine(Looking):
             "%.5f" % (0.01 * machine.add_up_blame(two).of("t")[0])    # → '-0.00076'
             ```
         """
-        self.cards_only("try_change")
+        looks = self.brain.TRAIN_WORD == "changes"
+        if not looks:
+            self.cards_only("try_change")
+            if grid is not None:
+                raise MachineError("%s machine has no grids." % _a(self.kind).capitalize())
         questions = self._check_questions(questions)
-        place = self._place(letter)
+        place = self._place(letter) if grid is None else None
         if card not in ("clue", "answer"):
             raise MachineError('card is "clue" or "answer", not %r.' % (card,))
         if not isinstance(change, (int, float)) or isinstance(change, bool) or not math.isfinite(change):
             raise MachineError("change must be a number, not %r." % (change,))
-        numbers = (self.brain.cards if card == "clue" else self.brain.answers)[place]
+        if grid is not None:
+            numbers = self._grid_row(grid, block, letter)
+        else:
+            cards = self.brain.cards if card == "clue" else self.brain.answers
+            numbers = (cards.v if looks else cards)[place]
         _whole("number", number, 1)
         if number > len(numbers):
-            raise MachineError("This card has %d numbers, so number goes from 1 to %d." % (len(numbers), len(numbers)))
+            raise MachineError("This %s has %d numbers, so number goes from 1 to %d."
+                               % ("card" if grid is None else "row", len(numbers), len(numbers)))
         before, old = self.average_loss(questions), numbers[number - 1]
         try:
             numbers[number - 1] = old + change
@@ -1335,6 +1378,8 @@ class Machine(Looking):
         else:
             settings.update(numbers_per_card=data["size"], heads=data["heads"], blocks=data["blocks"],
                             step=data["step"], seed=data["seed"], **data.get("switches", {}))
+            if "uses" in data:
+                settings.update(uses=data["uses"])
         Machine._reading_file = True
         try:
             loaded = cls(kind, **settings)

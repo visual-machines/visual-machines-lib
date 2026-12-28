@@ -1,7 +1,7 @@
 """Look: attention."""
 
 from typing import Sequence, Tuple
-from ..shapes import Grid, LookBack
+from ..shapes import Grid, Kept, LookBack
 from .table import Table
 
 import math
@@ -50,6 +50,7 @@ def look(x: Grid, grids: Sequence[Table], heads: int = 4, mask: bool = True, div
             shares[-1].append(s)
             out[i] += mix(s, contents)
     def look_back(out_b: Grid) -> Grid:
+        look_back.given = out_b             # the blame that came in: machine.look_blame shows it
         ask_b, label_b, content_b = [[[0.0] * D for _ in x] for _ in range(3)]
         for h, a in enumerate(range(0, D, small)):
             b = a + small
@@ -65,3 +66,43 @@ def look(x: Grid, grids: Sequence[Table], heads: int = 4, mask: bool = True, div
         return add_words(add_words(back_ask(ask_b), back_label(label_b)), back_content(content_b))
     look_back.shares = shares
     return out, look_back
+
+def look_one(word: Grid, grids: Sequence[Table], heads: int, divide: bool, kept: Kept) -> Grid:
+    """The look of ONE new word. The labels and contents of the words before it were kept, so only the
+    new word goes through the grids. It gives the same numbers as the last word of look.
+
+    Args:
+        word: the new word, as a row of one word
+        grids: three tables: ask, label, content
+        heads: looks side by side
+        divide: divide the look scores by the square root of the numbers per head
+        kept: the labels and the contents of the words before. The new ones are added to it
+
+    Returns:
+        the new list for this word, as a row of one word
+
+    Example:
+        ```python
+        import random
+        from machine.parts.look import look, look_one
+        from machine.parts.table import random_table
+        r = random.Random(1)
+        grids = [random_table(r, 4, 4, 0.3) for _ in range(3)]
+        words, kept = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]], ([], [])
+        first, second = [look_one([word], grids, 2, True, kept)[0] for word in words]
+        [first, second] == look(words, grids, heads=2)[0]    # → True
+        len(kept[0]), len(kept[1])        # → (2, 2)
+        ```
+    """
+    (ask,), (label,), (content,) = [grid_times(word, g)[0] for g in grids]
+    labels, contents = kept
+    labels.append(label)
+    contents.append(content)
+    small = len(ask) // heads
+    root = math.sqrt(small) if divide else 1.0
+    out = []
+    for a in range(0, len(ask), small):     # one head at a time
+        b = a + small
+        s = softmax([dot(ask[a:b], k[a:b]) / root for k in labels])
+        out += mix(s, [c[a:b] for c in contents])
+    return [out]
