@@ -52,6 +52,35 @@ loss = transformer.train(text, changes=3, show=False)
 round(loss, 3)                    # → 3.088
 ```
 
+## Stop along the way
+
+`until` says how many rounds are to be done in total, so you can look at the machine after 1, 10 and 100 rounds without adding up the steps yourself. `percent_right` gives the mark out of 100.
+
+```python
+steps = Machine(Kinds.JOINED)
+for rounds in (1, 10, 100):
+    steps.train(text, until=rounds, show=False)
+    print(rounds, "%.0f" % steps.percent_right(questions))
+# → 1 14
+# → 10 51
+# → 100 74
+```
+
+## Questions you pick yourself
+
+`train_on` learns from a list of questions that you choose, as on the worksheets. A counting machine can do this too: it counts each answer once.
+
+```python
+two = [("the ", "c"), ("he d", "t")]
+worksheet = load(Models.WORKSHEET_ONE_CARD)
+worksheet.train_on(two, until=2)
+round(worksheet.average_loss(two), 3)    # → 1.527
+table = Machine(Kinds.COUNTING, lookback=4)
+table.train_on([("the ", "c"), ("the ", "c"), ("the ", "d")])
+table.show_shares("the ", 2)
+# → after 'the ': 'c' 66.7%, 'd' 33.3%
+```
+
 ## The catch
 
 Being right on the text it trained on can be memory, not learning. Keep some text away and test on that.

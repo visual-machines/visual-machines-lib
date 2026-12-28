@@ -55,6 +55,36 @@ round(math.exp(scores[machine.letters.index("c")]) / total, 4)    # → 0.0536
 round(machine.shares("the ")["c"], 4)    # → 0.0536
 ```
 
+## All the steps at once
+
+`explain` prints the steps of one guess. With `all_letters=True` it prints every letter's score and share, not only the four biggest.
+
+```python
+small = load(Models.WORKSHEET_ONE_CARD)
+small.explain("the ", all_letters=True)
+# → clue: 'the '
+# →   card of 't': [-0.450, -0.554]
+# →   card of 'h': [0.473, 0.353]
+# →   card of 'e': [0.784, -0.826]
+# →   card of ' ': [0.279, -0.950]
+# → pool (the average of the cards): [0.272, -0.494]
+# → every letter, its score and its share:
+# →   't'    score     0.1513   share 0.1366
+# →   'h'    score    -0.0462   share 0.1121
+# →   'e'    score     0.6212   share 0.2185
+# →   ' '    score     0.5451   share 0.2025
+# →   'c'    score     0.4222   share 0.1791
+# →   'd'    score     0.2537   share 0.1513
+# → guess: 'e'
+small.show_cards()
+# →   't'     -0.450  -0.554
+# →   'h'      0.473   0.353
+# →   'e'      0.784  -0.826
+# →   ' '      0.279  -0.950
+# →   'c'     -0.156  -0.940
+# →   'd'     -0.319  -0.689
+```
+
 ## Then learn from the mistake
 
 The **blame** says which way each number should move:
@@ -67,6 +97,14 @@ blame = machine.find_blame("the ", "c")
 [round(x, 3) for x in blame.of("t")]    # → [0.076, 0.123]
 machine.change_cards(blame)
 round(before, 3), round(machine.how_wrong("the ", "c"), 3)    # → (2.926, 2.732)
+```
+
+`blame.show()` prints the blame of every card. To check one blame by measuring, `try_change` adds a little to one number, sees how far the loss moves, and puts the number back. The answer should be close to blame × change.
+
+```python
+blame = machine.find_blame("the ", "c")
+"%.4f" % (0.01 * blame.of("t")[0])    # → '0.0004'
+"%.4f" % machine.try_change([("the ", "c")], "t", 1, 0.01)    # → '0.0004'
 ```
 
 ## The catch

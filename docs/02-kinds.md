@@ -44,6 +44,17 @@ Machine(Kinds.JOINED, lookback=6, numbers_per_card=4, letters=COURSE_LETTERS)
 # → <joined machine: lookback=6, numbers_per_card=4, cards_per_letter=2, step=1.5 | 672 numbers | not trained yet>
 ```
 
+A counting machine that looks back 4 letters cannot guess after a clue it never read. With `shorter_clues=True` it drops letters from the front of the clue until it finds one it has read.
+
+```python
+strict = Machine(Kinds.COUNTING, lookback=4)
+helped = Machine(Kinds.COUNTING, lookback=4, shorter_clues=True)
+strict.train("the cat sat.")
+helped.train("the cat sat.")
+helped.guess("at c")              # → 'a'
+strict.guess("at c")              # → error: I have never seen this clue...
+```
+
 ## The catch
 
 A stronger kind is not always the better choice. The transformer takes far longer to train, and on a very small text it can learn the text by heart without learning anything useful about new text.

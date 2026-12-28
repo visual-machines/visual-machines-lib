@@ -15,6 +15,9 @@ from ..text import split_letters
 class Brain:
     """The counting machine: no cards. It writes down which letter came after each clue.
 
+    With shorter_clues=True it also writes the letter down after every shorter end of the clue, and
+    looks those up when it has never seen the whole clue.
+
     Example:
         ```python
         m = Machine(Kinds.COUNTING)
@@ -71,7 +74,7 @@ class Brain:
         self.m.letters += new
 
     def train(self, questions: List[Question]) -> None:
-        """Count every answer under its clue.
+        """Count every answer under its clue (the last lookback letters of it).
 
         Args:
             questions: (clue, answer) pairs
@@ -84,8 +87,11 @@ class Brain:
             ```
         """
         for clue, answer in questions:
-            row = self.table.setdefault(clue, {})
-            row[answer] = row.get(answer, 0) + 1
+            symbols = split_letters(clue)[-self.m.lookback:]
+            for start in range(len(symbols) if self.m.shorter_clues else 1):     # each end of the clue
+                key = "".join(symbols[start:])
+                row = self.table.setdefault(key, {})
+                row[answer] = row.get(answer, 0) + 1
 
     def row(self, clue: str) -> Dict[str, int]:
         """The counts after one clue.
@@ -104,10 +110,33 @@ class Brain:
             m.brain.row("t")                  # → {'h': 1, ' ': 1, '.': 1}
             ```
         """
-        clue = "".join(split_letters(clue)[-self.m.lookback:])
-        if clue not in self.table:
-            raise MachineError("I have never seen this clue: %r. A counting machine only knows what it read, so it cannot score new clues. count_right counts them as wrong." % "".join(split_letters(clue)))
-        return self.table[clue]
+        return self.table[self.seen(clue)]
+
+    def seen(self, clue: str) -> str:
+        """The part of a clue that is in the table: the last lookback letters of it, or, with
+        shorter_clues, the longest end of those that was counted.
+
+        Args:
+            clue: some letters
+
+        Returns:
+            the letters to look up
+
+        Example:
+            ```python
+            m = Machine(Kinds.COUNTING, lookback=3, shorter_clues=True)
+            m.train("the cat")
+            m.brain.seen("the ")              # → 'he '
+            m.brain.seen("a ca")              # → ' ca'
+            m.brain.seen("zzca")              # → 'ca'
+            ```
+        """
+        symbols = split_letters(clue)[-self.m.lookback:]
+        for start in range(len(symbols) if self.m.shorter_clues else 1):
+            key = "".join(symbols[start:])
+            if key in self.table:
+                return key
+        raise MachineError("I have never seen this clue: %r. A counting machine only knows what it read, so it cannot score new clues. count_right counts them as wrong." % "".join(symbols))
 
     def scores(self, clue: str) -> Vector:
         """A score for every letter: the log of its count. A letter never seen there gets minus infinity.
@@ -195,7 +224,7 @@ class Brain:
             ```
         """
         row = self.row(clue)
-        print("after %r I counted:" % "".join(split_letters(clue)[-self.m.lookback:]),
+        print("after %r I counted:" % self.seen(clue),
               ", ".join("%r %d" % (ch, n) for ch, n in sorted(row.items(), key=lambda kv: -kv[1])))
 
     def state(self) -> SavedMachine:
@@ -213,6 +242,8 @@ class Brain:
             ```
         """
         data = {"kind": "counting", "context": self.m.lookback, "table": self.table, "seed": self.m.seed}
+        if self.m.shorter_clues:                 # only when set, so that other files stay as they were
+            data["shorter_clues"] = True
         # JavaScript puts digit keys first, so write down the order for rows that have a digit
         order = {clue: list(row) for clue, row in self.table.items() if any(ch.isdigit() for ch in row)}
         if order:

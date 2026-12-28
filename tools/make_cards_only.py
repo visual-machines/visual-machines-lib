@@ -51,5 +51,8 @@ for path in sorted((source / "machine").rglob("*")):
     files["machine/" + name] = text
     (out / "machine" / name).parent.mkdir(parents=True, exist_ok=True)
     (out / "machine" / name).write_text(text, encoding="utf-8")
+licence = (source / "LICENSE").read_text(encoding="utf-8")     # the copy is public, so it carries the licence
+files["LICENSE"] = licence
+(out / "LICENSE").write_text(licence, encoding="utf-8")
 packed.write_text(json.dumps(files, ensure_ascii=False), encoding="utf-8")
 print(len(files), "files,", packed.stat().st_size, "bytes")

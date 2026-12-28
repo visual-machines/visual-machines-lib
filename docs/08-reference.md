@@ -61,6 +61,17 @@ pick_up_cards(clue: str) -> List[List[float]]
     Returns:
         a list of cards, each a list of numbers
 
+## `show_cards`
+
+```
+show_cards() -> None
+```
+
+    Print the numbers on every card, one row for each letter. (average and joined machines)
+
+    With two cards for every letter, a row holds the clue card and then the answer card. On a joined
+    machine the answer card is longer, so it goes on the line under the clue card.
+
 ## `make_pool`
 
 ```
@@ -118,6 +129,18 @@ shares(clue: str) -> Dict[str, float]
 
     Returns:
         a share for each letter; together they make 1
+
+## `show_shares`
+
+```
+show_shares(clue: str, how_many: int = 4) -> None
+```
+
+    Print the likeliest next letters and their shares, the biggest first.
+
+    Args:
+        clue: the letters to go on from, such as 'the '
+        how_many: how many letters to print
 
 ## `guess`
 
@@ -210,18 +233,35 @@ count_right(questions: List[Tuple[str, str]]) -> int
     Returns:
         a whole number
 
+## `percent_right`
+
+```
+percent_right(questions: List[Tuple[str, str]]) -> float
+```
+
+    The mark out of 100: right guesses divided by the number of questions, times 100.
+
+    Args:
+        questions: pairs of (clue, answer), from generate_questions
+
+    Returns:
+        a number from 0 to 100
+
 ## `explain`
 
 ```
-explain(clue: str) -> None
+explain(clue: str, all_letters: bool = False) -> None
 ```
 
-    Print the steps of one guess: the cards, the pool, the biggest scores and shares.
+    Print the steps of one guess: the cards, the pool, the scores and shares.
 
+    It prints the four letters with the biggest shares, or every letter with all_letters=True.
     Nothing is changed. It is the quickest way to see why the machine guesses what it does.
 
     Args:
         clue: the letters to go on from, such as 'the '
+        all_letters: print the score and share of every letter, in the order of machine.letters,
+            each with 4 decimals. A counting machine always shows all it counted
 
 ## `find_blame`
 
@@ -256,6 +296,17 @@ of_answer(letter: str) -> List[float]
     Returns:
         one blame for each number on the card
 
+## `Blame.show`
+
+```
+show() -> None
+```
+
+    Print the average blame of every number, one row for each letter, as show_cards prints the cards.
+    A Blame is what `find_blame` and `add_up_blame` give back.
+
+    With two cards for every letter, a row holds the blame of the clue card and then of the answer card.
+
 ## `add_up_blame`
 
 ```
@@ -281,10 +332,31 @@ change_cards(blame: Blame) -> None
     Args:
         blame: from find_blame or add_up_blame
 
+## `try_change`
+
+```
+try_change(questions: List[Tuple[str, str]], letter: str, number: int, change: float, card: str = clue) -> float
+```
+
+    Add a little to one number on one card, see how far the average loss moves, and put the number back.
+
+    This checks a blame by measuring: the answer should be close to blame x change. The machine is
+    the same afterwards as it was before. (average and joined machines)
+
+    Args:
+        questions: pairs of (clue, answer), from generate_questions
+        letter: whose card
+        number: which number on the card, counting from 1 (1 is the first, as in card[0])
+        change: how much to add, such as 0.01
+        card: "clue" or "answer". With one card per letter they are the same card
+
+    Returns:
+        the average loss with the change, minus the average loss without it
+
 ## `train`
 
 ```
-train(text: str, rounds: Optional[int] = None, changes: Optional[int] = None, show: bool = True) -> Optional[float]
+train(text: str, rounds: Optional[int] = None, changes: Optional[int] = None, show: bool = True, until: Optional[int] = None) -> Optional[float]
 ```
 
     Learn from text: find the blame and change the numbers, many times. A counting machine just counts.
@@ -301,6 +373,9 @@ train(text: str, rounds: Optional[int] = None, changes: Optional[int] = None, sh
         rounds: average and joined: how often to read every question (100)
         changes: attention and transformer: how many changes, each from 32 pieces of text (500)
         show: print the loss as it goes
+        until: average and joined, in place of rounds: train until this many rounds are done in total.
+            Every round the machine ever did counts, from change_cards too, and a loaded machine
+            starts from its saved count (Models.SANKOFA_8 has done 400)
 
     Returns:
         attention and transformer give back the loss of the last 100 changes; the others give nothing
@@ -308,7 +383,7 @@ train(text: str, rounds: Optional[int] = None, changes: Optional[int] = None, sh
 ## `train_on`
 
 ```
-train_on(questions: List[Tuple[str, str]], rounds: int = 1) -> None
+train_on(questions: List[Tuple[str, str]], rounds: Optional[int] = None, until: Optional[int] = None) -> None
 ```
 
     Learn from questions that you picked yourself, as on the worksheets.
@@ -318,7 +393,11 @@ train_on(questions: List[Tuple[str, str]], rounds: int = 1) -> None
 
     Args:
         questions: pairs of (clue, answer), from generate_questions
-        rounds: how many changes
+        rounds: average and joined: how many changes (1)
+        until: average and joined, in place of rounds: train until this many rounds are done in
+            total. A loaded machine starts from its saved count
+
+    A counting machine counts the answer after each clue, once. It has no rounds.
 
 ## `ready_made`
 

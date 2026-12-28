@@ -19,6 +19,26 @@ A new machine takes its letters from your text. For the articles' exact numbers,
 
 Kinds: `counting`, `average`, `joined`, `attention`, `transformer`.
 
+## See inside a machine
+
+```python
+from machine import *
+machine = load(Models.WORKSHEET_TWO_CARDS)          # six letters, two cards each
+two = [("the ", "c"), ("he d", "t")]                # (clue, the letter that comes next)
+
+machine.show_cards()                                # the numbers on every card
+machine.explain("the ", all_letters=True)           # one guess: cards, pool, every score and share
+machine.find_blame("the ", "c").show()              # which numbers are to blame
+machine.try_change(two, "t", 1, 0.01)               # move one number, see the loss move, put it back
+machine.train_on(two, until=10)                     # train until 10 rounds are done in total
+machine.percent_right(two)                          # the mark out of 100
+machine.show_shares("the ")                         # the likeliest next letters
+
+table = Machine(Kinds.COUNTING, lookback=4, shorter_clues=True)     # cuts a clue it never read shorter
+table.train(read_text("data.txt"))
+print(table.guess("my c"))
+```
+
 Try it from this folder: `python3 try_me.py`. Install it: `pip install .`
 Test it: `python3 -m unittest discover -s tests` (put `SLOW=1` in front to run the slow trainings too).
 Each feature has its own file: `python3 -m unittest discover -s tests -p test_joined.py`.
@@ -60,3 +80,8 @@ Machine(Kinds.TRANSFORMER)
 ## Documentation
 
 Start at [docs/README.md](docs/README.md).
+
+## License
+
+[MIT](LICENSE).
+

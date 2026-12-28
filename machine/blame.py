@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .kinds.card_machine import CardBrain
 
-import math
+import math, operator
 from .cards import score_all
 from .shares import turn_into_shares, biggest
 
@@ -83,7 +83,7 @@ def add_up_blame(kind: "CardBrain", clue_cards: Grid, answer_cards: Grid, groups
         right += answers.get(biggest(shares), 0)
         # each letter's share, and take away 1 for every time it was the right answer
         blame = [shares[j] * n - answers.get(j, 0) for j in range(len(shares))]
-        pool_blame = [sum(map(float.__mul__, blame, column)) for column in zip(*answer_cards)]
+        pool_blame = [sum(map(operator.mul, blame, column)) for column in zip(*answer_cards)]
         for j, b in enumerate(blame):                   # Way 1: the card as an answer
             answer_pile[j] = [x + b * y for x, y in zip(answer_pile[j], pool)]
         for place, i in enumerate(ids):                 # Way 2: the card as part of the clue

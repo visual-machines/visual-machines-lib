@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Small language models you can open up, for the LLM from scratch course"
 readme = "README.md"
 requires-python = ">=3.9"
+license = { file = "LICENSE" }
 
 [tool.setuptools]
 packages = ["machine", "machine.kinds", "machine.parts"]

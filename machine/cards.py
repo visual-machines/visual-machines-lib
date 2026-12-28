@@ -3,7 +3,7 @@
 from typing import Sequence
 from .shapes import Grid, Vector
 
-import random
+import operator, random
 
 # The course's 24 letters, in the order the articles use. Pass letters=COURSE_LETTERS to get their exact numbers.
 COURSE_LETTERS = " thecasonlidgrm.bfpuvwy\n"      # the letters in our files, one card each
@@ -98,4 +98,4 @@ def score_all(cards: Grid, pool: Vector) -> Vector:
         score_all(cards, [2.0, 0.5])      # → [2.0, 0.5, -2.5]
         ```
     """
-    return [sum(map(float.__mul__, card, pool)) for card in cards]
+    return [sum(map(operator.mul, card, pool)) for card in cards]
