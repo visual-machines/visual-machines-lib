@@ -32,7 +32,8 @@ Type `Models.` in your editor to see them all, each with a description.
 
 ```python
 from machine import *
-machine = load(Models.SANKOFA_8)
+machine = Machine()
+machine.load(Models.SANKOFA_8)
 ```
 
 ## Temperature and seed

@@ -6,18 +6,20 @@ A **machine** here is a small program that reads text and learns to guess the ne
 
 ```text
 Python       from machine import *
-TypeScript   import { Machine, load, Models, Kinds } from 'machine'
+TypeScript   import { Machine, Models, Kinds } from 'machine'
 ```
 
 That gives you `Machine`, `load`, `Kinds` and `Models` by name. In Python, `import machine` works too, and then you write `machine.Machine()`.
 
 ## Load a machine that has already learned
 
-The library comes with trained machines. You pick one from the `Models` list, so you do not have to remember any names.
+Using the library always goes the same way: **make a machine, then tell it what to do**. It can `train` on a text, or `load` a machine that has already learned. The library comes with trained machines. You pick one from the `Models` list, so you do not have to remember any names.
 
 ```python
 >>> from machine import *
->>> sankofa = load(Models.SANKOFA_8)
+>>> sankofa = Machine()
+>>> sankofa.load(Models.SANKOFA_8)
+<joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
 >>> sankofa.guess("the ")
 'c'
 >>> sankofa.write("the ", 30, temperature=0.5)

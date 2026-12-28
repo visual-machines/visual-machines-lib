@@ -1,0 +1,38 @@
+# load fills the machine you made, or makes one when there is none.
+import unittest
+from machine import Machine, Kinds, Models, MachineError, load
+
+
+class Loading(unittest.TestCase):
+    def test_fills_the_machine_you_made(self):
+        machine = Machine()
+        self.assertIs(machine.load(Models.SANKOFA_8), machine)
+        self.assertEqual((machine.kind, machine.guess("the ")), ("joined", "c"))
+        self.assertIs(machine.brain.m, machine)
+
+    def test_every_model_into_a_plain_machine(self):
+        for model in Models:
+            machine = Machine()
+            machine.load(model)
+            self.assertEqual(repr(machine), repr(Machine.load(model)))
+
+    def test_one_line_forms_make_a_new_one(self):
+        self.assertIsNot(load(Models.SANKOFA_8), load(Models.SANKOFA_8))
+        self.assertEqual(Machine.load(Models.SANKOFA_8).guess("the "), "c")
+
+    def test_it_can_learn_after_loading(self):
+        machine = Machine()
+        machine.load(Models.SANKOFA_8)
+        machine.train("a zebra sat. " * 3, rounds=2, show=False)
+        self.assertIn("z", machine.letters)
+
+    def test_a_matching_choice_is_fine_and_a_clash_is_not(self):
+        Machine(Kinds.JOINED, lookback=4).load(Models.SANKOFA_8)
+        for made in (Machine(Kinds.TRANSFORMER), Machine(lookback=6)):
+            with self.assertRaisesRegex(MachineError, "You made a machine with"):
+                made.load(Models.SANKOFA_8)
+
+    def test_no_name_lists_the_models(self):
+        for call in (lambda: Machine().load(), lambda: Machine.load(), lambda: load()):
+            with self.assertRaisesRegex(MachineError, "sankofa-8"):
+                call()

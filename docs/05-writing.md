@@ -4,7 +4,9 @@
 
 ```python
 >>> from machine import *
->>> machine = load(Models.SANKOFA_8)
+>>> machine = Machine()
+>>> machine.load(Models.SANKOFA_8)
+<joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
 >>> shares = machine.shares("the ")
 >>> for letter in sorted(shares, key=shares.get, reverse=True)[:4]:
 ...     print(letter, round(100 * shares[letter]), "%")

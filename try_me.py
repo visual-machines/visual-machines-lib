@@ -27,8 +27,9 @@ counting = Machine(Kinds.COUNTING)
 counting.train(text)
 print(counting.write("t", 30))
 
-print("\n6. A ready-made machine: load() makes it for you, already trained")
-sankofa = load(Models.SANKOFA_8)
+print("\n6. A ready-made machine: make a machine, then load into it")
+sankofa = Machine()
+sankofa.load(Models.SANKOFA_8)
 print(sankofa)
 print("it writes:", sankofa.write("the ", 60, temperature=0.5))
 
@@ -40,6 +41,7 @@ print("1.5 again:        ", sankofa.write("the ", 40, temperature=1.5))         
 print("1.5, seed 2:      ", sankofa.write("the ", 40, temperature=1.5, seed=2))        # other dice, other text
 
 print("\n8. A ready-made transformer")
-transformer = load(Models.TRANSFORMER)
+transformer = Machine()
+transformer.load(Models.TRANSFORMER)
 print(transformer)
 print(transformer.write("the ", 80, temperature=0.5))

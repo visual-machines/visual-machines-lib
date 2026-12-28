@@ -4,7 +4,8 @@ from .shapes import BrainKind, Grid
 
 import math, random
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+import functools
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from .kind_names import Kinds
 from . import files
@@ -16,6 +17,22 @@ from .shares import turn_into_shares, biggest
 from .text import read_text, generate_questions, check_text, split_letters
 
 Questions = List[Tuple[str, str]]        # (clue, answer) pairs
+
+if TYPE_CHECKING:
+    _on_machine_or_class = staticmethod          # what editors should see: both ways take just a name
+else:
+    class _on_machine_or_class:
+        """Lets load work both ways: Machine.load(name) makes a machine, machine.load(name) fills this one."""
+
+        def __init__(self, function):
+            self.function = function
+
+        def __get__(self, machine, cls):
+            @functools.wraps(self.function)
+            def load(name=None):
+                return cls._load(machine, name)
+            return load
+
 
 class Machine:
     """A small language model: it reads text and learns to guess the next letter.
@@ -77,10 +94,14 @@ class Machine:
         (not trained yet...
         False
     """
-    def __init__(self, kind: str = Kinds.AVERAGE, lookback: Optional[int] = None, numbers_per_card: Optional[int] = None,
+    def __init__(self, kind: Optional[str] = None, lookback: Optional[int] = None, numbers_per_card: Optional[int] = None,
                  cards_per_letter: Optional[int] = None, heads: Optional[int] = None, blocks: Optional[int] = None,
                  step: Optional[float] = None, seed: Optional[int] = None, letters: Optional[str] = None) -> None:
-        kind = str(kind)                     # Kinds.JOINED and "joined" are the same
+        # what you chose yourself, so that load can tell you if a saved machine does not fit it
+        self._chosen = {name: value for name, value in (("kind", kind and str(kind)), ("lookback", lookback),
+                        ("numbers_per_card", numbers_per_card), ("cards_per_letter", cards_per_letter),
+                        ("heads", heads), ("blocks", blocks), ("step", step), ("seed", seed)) if value is not None}
+        kind = str(kind or Kinds.AVERAGE)    # Kinds.JOINED and "joined" are the same
         Brain = load_kind(kind)
         self.kind = kind
         self.letters = split_letters(letters or "") if isinstance(letters or "", str) else list(letters)
@@ -772,21 +793,32 @@ class Machine:
         data = {"id": short, "name": short, "about": about, "alphabet": alphabet, **state}
         return files.write_machine(name, data)
 
-    @classmethod
-    def load(cls, name: str) -> "Machine":
+    @_on_machine_or_class
+    def load(name: Optional[str] = None) -> "Machine":
         """Load a saved or ready-made machine. No training is needed to use it.
+
+        machine.load(name) fills the machine you already made. Machine.load(name), or just load(name),
+        makes a new one. Both give the machine back.
 
         The file remembers the kind, the settings, the letters and the numbers. You can guess and write at
         once, and train to carry on.
 
         Args:
-            name: a ready-made name, one you saved, or a path
+            name: a model from Models, a name you saved, or a path
 
         Returns:
             the Machine
 
         Example:
-            >>> from machine import Machine, Models
+            >>> from machine import Machine, Models, Kinds
+            >>> machine = Machine()
+            >>> machine.load(Models.SANKOFA_8)
+            <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
+            >>> machine.guess("the ")
+            'c'
+
+            In one line:
+
             >>> Machine.load(Models.SANKOFA_8)
             <joined machine: lookback=4, numbers_per_card=8, cards_per_letter=2, step=1.5 | 960 numbers | trained>
 
@@ -802,7 +834,20 @@ class Machine:
             Traceback (most recent call last):
                 ...
             machine.errors.MachineError: There is no saved machine "nope". Ready-made ones: ...
+
+            If you chose a kind or a setting that the saved machine does not have, it says so:
+
+            >>> Machine(Kinds.TRANSFORMER).load(Models.SANKOFA_8)  # doctest: +ELLIPSIS
+            Traceback (most recent call last):
+                ...
+            machine.errors.MachineError: You made a machine with kind transformer, but "sankofa-8" has kind joined...
         """
+
+    @classmethod
+    def _load(cls, into: Optional["Machine"], name: Optional[str]) -> "Machine":
+        if name is None:
+            raise MachineError("Load which one? For example load(Models.SANKOFA_8). Ready-made ones: %s"
+                               % ", ".join(files.ready_made()))
         data = files.read_machine(name)
         kind = files.kind_of(data)
         settings = {"lookback": data["context"], "letters": data["alphabet"]}
@@ -812,9 +857,19 @@ class Machine:
         elif kind != "counting":
             settings.update(numbers_per_card=data["size"], heads=data["heads"], blocks=data["blocks"],
                             step=data["step"], seed=data["seed"])
-        machine = cls(kind, **settings)
-        machine.brain.restore(data)
-        return machine
+        loaded = cls(kind, **settings)
+        loaded.brain.restore(data)
+        if into is None:
+            return loaded
+        for what, mine in into._chosen.items():
+            theirs = getattr(loaded, what)
+            if mine != theirs:
+                raise MachineError('You made a machine with %s %s, but "%s" has %s %s. Make it with Machine() '
+                                   'and load again.' % (what, mine, name, what, theirs))
+        chosen = into._chosen
+        into.__dict__.update(loaded.__dict__)        # this machine now holds everything that was saved
+        into._chosen, into.brain.m = chosen, into
+        return into
 
 class Blame:
     """The blame of every number on every card, as find_blame gives it.

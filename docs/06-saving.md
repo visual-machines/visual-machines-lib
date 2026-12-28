@@ -1,6 +1,6 @@
 # Saving and loading
 
-Training takes time, so save a machine and load it later. A plain name such as `"mine"` saves into a folder called `saved` where you are. A path ending in `.json` saves exactly there.
+Training takes time, so save a machine and load it later. You load into a machine you made, with `machine.load(...)`; `load(...)` on its own makes the machine and loads it in one line. A plain name such as `"mine"` saves into a folder called `saved` where you are. A path ending in `.json` saves exactly there.
 
 ```python
 >>> import tempfile
@@ -9,7 +9,9 @@ Training takes time, so save a machine and load it later. A plain name such as `
 >>> machine = Machine()
 >>> machine.train("the cat sat. " * 5, rounds=20, show=False)
 >>> path = machine.save(folder + "/mine.json")
->>> again = load(folder + "/mine.json")
+>>> again = Machine()
+>>> again.load(folder + "/mine.json")
+<average machine: lookback=4, numbers_per_card=2, cards_per_letter=1, step=0.5 | 16 numbers | trained>
 >>> again.guess("the ") == machine.guess("the ")
 True
 

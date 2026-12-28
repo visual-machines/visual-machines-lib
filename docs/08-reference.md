@@ -315,16 +315,19 @@ save(name: str, memory: bool = True, about: str = ) -> pathlib.Path
 ## `load`
 
 ```
-load(name: str) -> Machine
+load(name: Optional[str] = None) -> Machine
 ```
 
     Load a saved or ready-made machine. No training is needed to use it.
+
+    machine.load(name) fills the machine you already made. Machine.load(name), or just load(name),
+    makes a new one. Both give the machine back.
 
     The file remembers the kind, the settings, the letters and the numbers. You can guess and write at
     once, and train to carry on.
 
     Args:
-        name: a ready-made name, one you saved, or a path
+        name: a model from Models, a name you saved, or a path
 
     Returns:
         the Machine
