@@ -398,7 +398,7 @@ class Machine:
             >>> from machine import Machine, Models, Kinds
             >>> Machine(Kinds.COUNTING, letters="the ").write("t", 0)
             't'
-            >>> Machine.load(Models.TRANSFORMER).write("the ", 16)
+            >>> Machine.load(Models.SANKOFA_TRANSFORMER).write("the ", 16)
             'the old dog and the '
 
             The same seed, the same text:
@@ -790,6 +790,8 @@ class Machine:
             >>> from machine import Machine, Models
             >>> Machine().save("mine")   # doctest: +SKIP
         """
+        if str(name) in KINDS:
+            raise MachineError('"%s" is the name of a kind of machine. Save it under another name, such as "my-%s".' % (name, name))
         state = self.brain.state(memory) if self.kind in ("attention", "transformer") else self.brain.state()
         joined = "".join(self.letters)           # one string, unless cutting it again would not give the same symbols
         alphabet = joined if split_letters(joined) == self.letters else self.letters
@@ -854,13 +856,10 @@ class Machine:
                                % ", ".join(files.ready_made()))
         if not isinstance(name, (str, os.PathLike)):
             raise MachineError("load needs the name of a saved machine, for example load(Models.SANKOFA_8).")
-        try:
-            data = files.read_machine(name)
-        except MachineError:
-            if str(name) not in KINDS:
-                raise
-            raise MachineError('"%s" is a kind of machine, not a saved one. Make it with Machine("%s"), '
-                               'then train it.' % (name, name)) from None
+        if isinstance(name, Kinds) or str(name) in KINDS:
+            raise MachineError('"%s" is a kind of machine, not a saved one. Make it with Machine("%s") and train it, '
+                               'or load a model from Models.' % (name, name))
+        data = files.read_machine(name)
         kind = files.kind_of(data)
         settings = {"lookback": data["context"], "letters": data["alphabet"]}
         if kind in ("average", "joined"):

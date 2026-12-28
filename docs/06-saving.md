@@ -26,7 +26,7 @@ sankofa-8
 sankofa-8-untrained
 no-order-8
 one-card-2
-transformer
+sankofa-transformer
 worksheet-one-card
 worksheet-two-cards
 

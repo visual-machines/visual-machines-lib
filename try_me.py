@@ -42,6 +42,6 @@ print("1.5, seed 2:      ", sankofa.write("the ", 40, temperature=1.5, seed=2)) 
 
 print("\n8. A ready-made transformer")
 transformer = Machine()
-transformer.load(Models.TRANSFORMER)
+transformer.load(Models.SANKOFA_TRANSFORMER)
 print(transformer)
 print(transformer.write("the ", 80, temperature=0.5))

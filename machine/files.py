@@ -24,7 +24,7 @@ def ready_made() -> List[str]:
         one-card-2
         sankofa-8
         sankofa-8-untrained
-        transformer
+        sankofa-transformer
         worksheet-one-card
         worksheet-two-cards
     """

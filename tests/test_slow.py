@@ -21,4 +21,4 @@ class Slow(unittest.TestCase):
     def test_transformer(self):
         m, got = self.train("transformer")
         self.assertEqual(got, ("0.780", "78.6"))
-        self.assertEqual([t.v for t in m.brain.tables], [t.v for t in Machine.load("transformer").brain.tables])
+        self.assertEqual([t.v for t in m.brain.tables], [t.v for t in Machine.load("sankofa-transformer").brain.tables])

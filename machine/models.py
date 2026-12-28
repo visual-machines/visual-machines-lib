@@ -18,7 +18,7 @@ class Models(str, Enum):
         sankofa-8-untrained
         no-order-8
         one-card-2
-        transformer
+        sankofa-transformer
         worksheet-one-card
         worksheet-two-cards
     """
@@ -37,7 +37,7 @@ class Models(str, Enum):
     ONE_CARD_2 = "one-card-2"
     """The smallest trained model: one card per letter, 2 numbers, 100 rounds. 84 of 405 right."""
 
-    TRANSFORMER = "transformer"
+    SANKOFA_TRANSFORMER = "sankofa-transformer"
     """A trained transformer: 2 blocks, 500 changes. Looks back 8 letters."""
 
     WORKSHEET_ONE_CARD = "worksheet-one-card"

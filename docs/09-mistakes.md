@@ -63,7 +63,7 @@ machine.errors.MachineError: A transformer machine has no rounds. Use changes=: 
 >>> load("sankofa")
 Traceback (most recent call last):
     ...
-machine.errors.MachineError: There is no saved machine "sankofa". Ready-made ones: no-order-8, one-card-2, sankofa-8, sankofa-8-untrained, transformer, worksheet-one-card, worksheet-two-cards
+machine.errors.MachineError: There is no saved machine "sankofa". Ready-made ones: no-order-8, one-card-2, sankofa-8, sankofa-8-untrained, sankofa-transformer, worksheet-one-card, worksheet-two-cards
 
 ```
 

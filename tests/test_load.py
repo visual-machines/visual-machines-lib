@@ -38,7 +38,7 @@ class Loading(unittest.TestCase):
                 call()
 
     def test_a_refused_load_changes_nothing(self):
-        for kind, model in ((Kinds.TRANSFORMER, Models.SANKOFA_8), (Kinds.AVERAGE, Models.TRANSFORMER)):
+        for kind, model in ((Kinds.TRANSFORMER, Models.SANKOFA_8), (Kinds.AVERAGE, Models.SANKOFA_TRANSFORMER)):
             machine = Machine(kind)
             before = repr(machine)
             with self.assertRaisesRegex(MachineError, "You made a machine with kind"):
@@ -51,3 +51,12 @@ class Loading(unittest.TestCase):
                             ("load needs the name", lambda: Machine().load(Machine()))):
             with self.assertRaisesRegex(MachineError, words):
                 call()
+
+    def test_load_takes_models_never_kinds(self):
+        for kind in Kinds:
+            for name in (kind, str(kind)):
+                with self.assertRaisesRegex(MachineError, "is a kind of machine"):
+                    Machine().load(name)
+            with self.assertRaisesRegex(MachineError, "name of a kind"):
+                Machine().save(str(kind))
+        self.assertFalse({str(m) for m in Models} & {str(k) for k in Kinds})

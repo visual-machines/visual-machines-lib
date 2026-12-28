@@ -17,4 +17,4 @@ class Attention(unittest.TestCase):
             Machine("attention", heads=3)
 
     def test_ready_made_transformer_writes(self):
-        self.assertTrue(Machine.load("transformer").write("the ", 20).startswith("the old dog"))
+        self.assertTrue(Machine.load("sankofa-transformer").write("the ", 20).startswith("the old dog"))
