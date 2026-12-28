@@ -318,6 +318,58 @@ class Machine(Looking):
         """
         return (" " if self._words() else "").join(symbols)
 
+    def encode(self, text: str) -> List[int]:
+        """Turn text into numbers: each letter's ID, which is its place in the machine's list of letters.
+        The same ID finds that letter's score in score_all.
+
+        Args:
+            text: any string. A word machine gives one ID for each word
+
+        Returns:
+            a list of IDs
+
+        Example:
+            ```python
+            Machine(letters="abc").encode("cab")    # → [2, 0, 1]
+            ```
+        """
+        if not isinstance(text, str):
+            raise MachineError("I need text, such as \"the \", not %r." % (text,))
+        return [self._place(symbol) for symbol in self.split(text)]
+
+    def decode(self, ids: List[int]) -> str:
+        """Turn IDs back into text. It undoes encode.
+
+        Args:
+            ids: a list of IDs from encode
+
+        Returns:
+            the text
+
+        Example:
+            ```python
+            Machine(letters="abc").decode([2, 0, 1])    # → 'cab'
+            ```
+        """
+        for i in ids:
+            if type(i) is not int or not 0 <= i < len(self.letters):
+                raise MachineError("No letter has the ID %r. I have %d letters, so the IDs start at 0 and stop before %d."
+                                   % (i, len(self.letters), len(self.letters)))
+        return self.join([self.letters[i] for i in ids])
+
+    def lookup(self) -> Dict[str, int]:
+        """The whole map from letters to IDs, as encode uses it.
+
+        Returns:
+            each letter (or word) with its ID
+
+        Example:
+            ```python
+            Machine(letters="abc").lookup()    # → {'a': 0, 'b': 1, 'c': 2}
+            ```
+        """
+        return {symbol: i for i, symbol in enumerate(self.letters)}
+
     def _words(self) -> bool:
         """Is this a word machine? It is when any symbol is more than one letter."""
         return any(len(split_letters(s)) > 1 for s in self.letters)

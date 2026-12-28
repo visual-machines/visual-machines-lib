@@ -33,6 +33,46 @@ generate_questions(text: str) -> List[Tuple[str, str]]
     Returns:
         a list of (clue, answer) pairs
 
+## `encode`
+
+```
+encode(text: str) -> List[int]
+```
+
+    Turn text into numbers: each letter's ID, which is its place in the machine's list of letters.
+    The same ID finds that letter's score in score_all.
+
+    Args:
+        text: any string. A word machine gives one ID for each word
+
+    Returns:
+        a list of IDs
+
+## `decode`
+
+```
+decode(ids: List[int]) -> str
+```
+
+    Turn IDs back into text. It undoes encode.
+
+    Args:
+        ids: a list of IDs from encode
+
+    Returns:
+        the text
+
+## `lookup`
+
+```
+lookup() -> Dict[str, int]
+```
+
+    The whole map from letters to IDs, as encode uses it.
+
+    Returns:
+        each letter (or word) with its ID
+
 ## `answer_card`
 
 ```
