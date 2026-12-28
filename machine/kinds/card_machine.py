@@ -314,13 +314,13 @@ class CardBrain:
             ```python
             m = Machine(Kinds.AVERAGE, letters="ab")
             data = m.brain.state()
-            sorted(data)                      # → ['answer', 'clue', 'context', 'pooling', 'rounds', 'step']
+            sorted(data)                      # → ['answer', 'clue', 'context', 'pooling', 'rounds', 'seed', 'step']
             data["pooling"], data["rounds"]    # → ('average', 0)
             ```
         """
         return {"context": self.m.lookback, "pooling": self.POOLING, "step": self.m.step,
                 "clue": self.cards, "answer": None if self.answers is self.cards else self.answers,
-                "rounds": self.rounds_done}
+                "rounds": self.rounds_done, "seed": self.m.seed}
 
     def restore(self, data: SavedMachine) -> None:
         """Put saved numbers back into the cards.

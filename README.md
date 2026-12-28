@@ -6,7 +6,7 @@ Plain Python, no other libraries. Everything is reached from a `Machine`.
 ```python
 from machine import *
 
-machine = Machine(Kinds.AVERAGE, lookback=4, numbers_per_card=2)
+machine = Machine(Kinds.JOINED)
 text = machine.read_text("data.txt")          # or your own string
 machine.train(text, rounds=100)
 print(machine.guess("the "))

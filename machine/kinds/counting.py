@@ -209,10 +209,15 @@ class Brain:
             m = Machine(Kinds.COUNTING)
             m.train("abab")
             m.brain.state()
-            # → {'kind': 'counting', 'context': 1, 'table': {'a': {'b': 2}, 'b': {'a': 1}}}
+            # → {'kind': 'counting', 'context': 1, 'table': {'a': {'b': 2}, 'b': {'a': 1}}, 'seed': 42}
             ```
         """
-        return {"kind": "counting", "context": self.m.lookback, "table": self.table}
+        data = {"kind": "counting", "context": self.m.lookback, "table": self.table, "seed": self.m.seed}
+        # JavaScript puts digit keys first, so write down the order for rows that have a digit
+        order = {clue: list(row) for clue, row in self.table.items() if any(ch.isdigit() for ch in row)}
+        if order:
+            data["order"] = order
+        return data
 
     def restore(self, data: SavedMachine) -> None:
         """Put a saved table back.
@@ -228,3 +233,5 @@ class Brain:
             ```
         """
         self.table = data["table"]
+        for clue, letters in data.get("order", {}).items():
+            self.table[clue] = {ch: self.table[clue][ch] for ch in letters}

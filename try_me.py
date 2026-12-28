@@ -15,7 +15,7 @@ print("loss before: %.3f" % machine.average_loss(questions))
 print("\n3. Train it, then ask it")
 machine.train(text, rounds=100)
 print("loss after:  %.3f, right %d of %d" % (machine.average_loss(questions), machine.count_right(questions), len(questions)))
-print("guess after 'the ':", machine.guess("the "))
+print("guess after 'the ': '%s'" % machine.guess("the "))
 print("it writes:", machine.write("the ", 60, temperature=0.5))
 
 print("\n4. Inside one guess")

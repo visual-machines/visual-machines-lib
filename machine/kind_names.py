@@ -10,7 +10,7 @@ class Kinds(str, Enum):
         ```python
         machine = Machine(Kinds.JOINED)
         text = machine.read_text("data.txt")
-        loss = machine.train(text, rounds=100)
+        machine.train(text, rounds=100)
         machine.guess("the ")             # → 'c'
         ```
     """

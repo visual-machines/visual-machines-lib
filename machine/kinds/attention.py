@@ -55,6 +55,7 @@ class Brain:
         self.answers = random_table(r, letters, D, 0.5)
         self.build(r, D)
         self.changes = 0
+        self.steps = 0                          # Adam's own count: 0 again if its memory is not saved
         self.picker = type(r)(m.seed + 100)                     # picks the windows of text
 
     def build(self, r: random.Random, D: int) -> None:
@@ -288,13 +289,16 @@ class Brain:
         place = {ch: i for i, ch in enumerate(self.m.letters)}
         numbers = [place[ch] for ch in split_letters(text)]
         window, losses = self.m.lookback, []
+        for t in self.tables:                   # a stopped training leaves no blame behind
+            t.b = [[0.0] * len(row) for row in t.v]
         for n in range(1, changes + 1):
             loss = 0.0
             for _ in range(BATCH):
                 s = self.picker.randrange(len(numbers) - window)
                 loss += self.add_blame(numbers[s:s + window], numbers[s + 1:s + window + 1])
             self.changes += 1
-            adam(self.tables, self.changes, BATCH * window, self.m.step)
+            self.steps += 1
+            adam(self.tables, self.steps, BATCH * window, self.m.step)
             losses.append(loss / (BATCH * window))
             say(n, changes, losses[-1])
         last = losses[-100:]
@@ -380,7 +384,7 @@ class Brain:
         if memory:                          # Adam's memory and the picker: to carry on exactly
             state = self.picker.getstate()[1]
             data["memory"] = {"m": [t.m for t in self.tables], "s": [t.s for t in self.tables],
-                              "picker": list(state)}
+                              "picker": list(state), "steps": self.steps}
         return data
 
     def restore(self, data: SavedMachine) -> None:
@@ -401,6 +405,11 @@ class Brain:
             t.v = [list(map(float, row)) for row in v]
         self.changes = data["changes"]
         memory = data.get("memory")
+        self.steps = memory.get("steps", self.changes) if memory else 0
+        for t in self.tables:                   # no blame left over
+            t.b = [[0.0] * len(row) for row in t.v]
+            if not memory:
+                t.m, t.s = [[0.0] * len(row) for row in t.v], [[0.0] * len(row) for row in t.v]
         if memory:
             for t, m, s in zip(self.tables, memory["m"], memory["s"]):
                 t.m, t.s = [list(map(float, row)) for row in m], [list(map(float, row)) for row in s]

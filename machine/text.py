@@ -22,6 +22,7 @@ def read_text(name: str) -> str:
         read_text("data.txt")[:14]        # → 'the little cat'
         ```
     """
+    name = str(name)
     path = Path(name) if Path(name).is_file() else DATA / name
     if not path.is_file():
         raise MachineError('I cannot find "%s". Texts that come with the library: %s'
@@ -78,7 +79,7 @@ def check_text(text: str) -> None:
     """
     if not isinstance(text, str):
         raise MachineError("I need text, such as \"the cat sat.\"")
-    if len(text) < 40 and text.endswith(".txt"):
+    if len(text) < 60 and "\n" not in text and text.endswith((".txt", ".md", ".csv", ".json")):
         raise MachineError('"%s" looks like a file name. Use read_text("%s") first.' % (text, text))
 
 def generate_questions(text: str, lookback: int = 4) -> List[Tuple[str, str]]:

@@ -2,7 +2,7 @@
 
 from .shapes import BrainKind, Grid
 
-import math, random
+import copy, math, random
 from pathlib import Path
 import functools
 import os
@@ -33,6 +33,15 @@ else:
             def load(name=None):
                 return cls._load(machine, name)
             return load
+
+
+def _whole(name: str, value: object, least: int) -> None:
+    if not isinstance(value, int) or isinstance(value, bool) or value < least:
+        raise MachineError("%s must be a whole number, %d or more, not %r." % (name, least, value))
+
+
+def _a(kind: str) -> str:
+    return ("an " if kind[0] in "aeiou" else "a ") + kind
 
 
 class Machine:
@@ -104,21 +113,38 @@ class Machine:
                         ("numbers_per_card", numbers_per_card), ("cards_per_letter", cards_per_letter),
                         ("heads", heads), ("blocks", blocks), ("step", step), ("seed", seed)) if value is not None}
         kind = str(kind or Kinds.AVERAGE)    # Kinds.JOINED and "joined" are the same
+        if kind.lower() in KINDS:
+            kind = kind.lower()
+            if "kind" in self._chosen:
+                self._chosen["kind"] = kind
+        for name, value, least in (("lookback", lookback, 1), ("numbers_per_card", numbers_per_card, 1),
+                                   ("cards_per_letter", cards_per_letter, 1), ("heads", heads, 1),
+                                   ("blocks", blocks, 1), ("seed", seed, 0)):
+            if value is not None:
+                _whole(name, value, least)
+        if cards_per_letter not in (None, 1, 2):
+            raise MachineError("cards_per_letter is 1 or 2.")
+        if seed is not None and seed >= 2 ** 32:
+            raise MachineError("seed must be smaller than 2 ** 32.")
+        if step is not None and (not isinstance(step, (int, float)) or not step > 0):
+            raise MachineError("step must be a number above 0.")
+        if kind == "counting" and step is not None:
+            raise MachineError("A counting machine has no setting called step.")
+        if kind == "attention" and blocks not in (None, 1):
+            raise MachineError("An attention machine has one look. For more blocks, make a transformer.")
         if kind in files.ready_made() and kind not in KINDS:
             raise MachineError('"%s" is a saved machine, not a kind. Use machine = Machine() and then '
                                'machine.load("%s").' % (kind, kind))
         Brain = load_kind(kind)
         self.kind = kind
-        self.letters = split_letters(letters or "") if isinstance(letters or "", str) else list(letters)
+        self.letters = list(dict.fromkeys(split_letters(letters or "") if isinstance(letters or "", str) else letters))
         self._Brain, self._given_letters = Brain, letters is not None
         given = dict(lookback=lookback, numbers_per_card=numbers_per_card, cards_per_letter=cards_per_letter,
                      heads=heads, blocks=blocks, step=step, seed=seed)
         for name, value in given.items():
             if value is not None and name not in Brain.DEFAULTS and name != "step":
-                raise MachineError("A %s machine has no setting called %s." % (kind, name))
+                raise MachineError("%s machine has no setting called %s." % (_a(kind).capitalize(), name))
             setattr(self, name, value if value is not None else Brain.DEFAULTS.get(name))
-        if self.lookback < 1:
-            raise MachineError("lookback must be 1 or more.")
         if self.step is None and kind in ("average", "joined"):     # one card learns with small steps
             self.step = 0.5 if (kind == "average" and self.cards_per_letter == 1) else 1.5
         self.random = random.Random(self.seed)
@@ -194,7 +220,12 @@ class Machine:
         """
         check_text(text)
         if not self.brain.trained():
-            self._take_letters(text)
+            if not self.letters:
+                self._take_letters(text)
+            elif not self._given_letters:       # keep what it has, and add what is new
+                new = list(dict.fromkeys(ch for ch in split_letters(text) if ch not in self.letters))
+                if new:
+                    self.brain.add_letters(new)
         return generate_questions(text, self.lookback)
 
     # --- guessing ---
@@ -213,6 +244,8 @@ class Machine:
             # → error: I have no card for 't'. Train on text that has it. I know these letters: 'abc'
             ```
         """
+        if not isinstance(clue, str):
+            raise MachineError("A clue is text, such as \"the \", not %r." % (clue,))
         if not clue:
             raise MachineError("Give me at least one letter.")
         if not self.letters:
@@ -424,6 +457,11 @@ class Machine:
             machine.write("the ", 40, seed=2) == machine.write("the ", 40, seed=3)    # → True
             ```
         """
+        _whole("length", length, 0)
+        if temperature is not None and not (isinstance(temperature, (int, float)) and temperature >= 0):
+            raise MachineError("temperature must be 0 or more, not %r." % (temperature,))
+        if temperature is not None and temperature < 1e-6:
+            temperature = None                  # so cold that it always takes the likeliest letter
         self.check_clue(start)
         r = random.Random(seed)             # writing has its own random numbers, so training is not disturbed
         text = start
@@ -432,13 +470,22 @@ class Machine:
                 if not temperature:
                     text += self.brain.guess(text)
                 else:
-                    weights = turn_into_shares([s / temperature for s in self.brain.scores(text)])
+                    scaled = [s / temperature for s in self.brain.scores(text)]
+                    top = max(scaled)
+                    if not -700 < top < 700:        # too big to raise e to: moving them all alike keeps the shares
+                        scaled = [s - top for s in scaled]
+                    weights = turn_into_shares(scaled)
                     text += self.letters[r.choices(range(len(self.letters)), weights=weights)[0]]
             except MachineError:
                 break                       # a counting machine reached a clue it never saw
         return text
 
     # --- checking ---
+    def _check_questions(self, questions: Questions) -> None:
+        if not isinstance(questions, (list, tuple)) or not questions or not all(
+                isinstance(q, (list, tuple)) and len(q) == 2 for q in questions):
+            raise MachineError("I need a list of (clue, answer) questions. Make one with generate_questions(text).")
+
     def how_wrong(self, clue: str, answer: str) -> float:
         """The loss for one question: small when the right letter got a big share.
 
@@ -454,6 +501,8 @@ class Machine:
             "%.3f" % Machine.load(Models.SANKOFA_8).how_wrong("the ", "c")    # → '1.227'
             ```
         """
+        if not isinstance(answer, str) or len(split_letters(answer)) != 1:
+            raise MachineError("The answer is one letter, not %r." % (answer,))
         self.check_clue(clue + answer)
         return how_wrong(self.brain.shares(clue), self.letters.index(answer))
 
@@ -472,6 +521,7 @@ class Machine:
             "%.3f" % machine.average_loss(machine.generate_questions(machine.read_text("data.txt")))    # → '0.313'
             ```
         """
+        self._check_questions(questions)
         return sum(self.how_wrong(c, a) for c, a in questions) / len(questions)
 
     def count_right(self, questions: Questions) -> int:
@@ -501,6 +551,7 @@ class Machine:
             0 <= machine.count_right(new) <= len(new)    # → True
             ```
         """
+        self._check_questions(questions)
         memory, right = {}, 0               # the same clue is worked out once. This only saves time.
         for clue, answer in questions:
             if clue not in memory:
@@ -700,8 +751,15 @@ class Machine:
         if changes is not None and word != "changes":
             raise MachineError("A %s machine does not take changes=. %s" % (self.kind,
                                "Use rounds=: each round reads every question." if word else "It counts the text once."))
+        if rounds is not None:
+            _whole("rounds", rounds, 0)
+        if changes is not None:
+            _whole("changes", changes, 1)
+        if len(split_letters(text)) <= self.lookback:       # check before anything is touched
+            generate_questions(text, self.lookback)
+        before = self._remember() if word else None
         self.add_letters(text)
-        questions = self.generate_questions(text)       # also checks that the text is long enough
+        questions = self.generate_questions(text)
         if word is None:
             self.brain.train(questions)
             return None
@@ -713,10 +771,14 @@ class Machine:
         try:
             if word == "rounds":
                 self.brain.train(questions, 100 if rounds is None else rounds, say)
-                return None
-            return self.brain.train(text, 500 if changes is None else changes, say)
-        except OverflowError:
-            raise MachineError("The numbers grew too large. Try a smaller step.")
+                loss = None
+            else:
+                loss = self.brain.train(text, 500 if changes is None else changes, say)
+            self._check_numbers()
+        except (OverflowError, MachineError):
+            self._go_back(before)
+            raise MachineError("The numbers grew too large, so nothing was changed. Try a smaller step.") from None
+        return loss
 
     def train_on(self, questions: Questions, rounds: int = 1) -> None:
         """Learn from questions that you picked yourself, as on the worksheets.
@@ -745,10 +807,37 @@ class Machine:
             ```
         """
         self.cards_only("train_on")
-        self.add_letters("".join(clue + answer for clue, answer in questions))
-        for clue, answer in questions:
-            self.check_clue(clue + answer, guessing=False)
-        self.brain.train(questions, rounds, lambda *_: None)
+        self._check_questions(questions)
+        _whole("rounds", rounds, 0)
+        before = self._remember()
+        try:
+            self.add_letters("".join(clue + answer for clue, answer in questions))
+            for clue, answer in questions:
+                self.check_clue(clue + answer, guessing=False)
+        except MachineError:
+            self._go_back(before)
+            raise
+        try:
+            self.brain.train(questions, rounds, lambda *_: None)
+            self._check_numbers()
+        except OverflowError:
+            self._go_back(before)
+            raise MachineError("The numbers grew too large, so nothing was changed. Try a smaller step.") from None
+
+    def _remember(self):
+        """Everything training can change, so that a failed one can be undone."""
+        return self.brain, list(self.letters), copy.deepcopy(self.brain.state())
+
+    def _go_back(self, before) -> None:
+        brain, letters, state = before
+        self.brain, self.letters = brain, letters
+        brain.restore(state)
+
+    def _check_numbers(self) -> None:
+        state = self.brain.state()
+        tables = state.get("tables") or [t for t in (state.get("clue"), state.get("answer")) if t]
+        if not all(math.isfinite(x) for table in tables for row in table for x in row):
+            raise OverflowError
 
     # --- saving ---
     @staticmethod
@@ -778,11 +867,18 @@ class Machine:
 
         Example:
             ```python
-            Machine().save("mine")
+            machine = Machine()
+            machine.train("the cat sat. the dog ran.", rounds=5, show=False)
+            machine.save("mine")
             ```
         """
         if str(name) in KINDS:
             raise MachineError('"%s" is the name of a kind of machine. Save it under another name, such as "my-%s".' % (name, name))
+        name = os.fspath(name)
+        if name in files.ready_made():
+            raise MachineError('"%s" is a ready-made machine. Save yours under another name, such as "my-%s".' % (name, name))
+        if not self.letters:
+            raise MachineError("I have no cards to save yet. Train me on some text first.")
         state = self.brain.state(memory) if self.kind in ("attention", "transformer") else self.brain.state()
         joined = "".join(self.letters)           # one string, unless cutting it again would not give the same symbols
         alphabet = joined if split_letters(joined) == self.letters else self.letters
@@ -849,7 +945,8 @@ class Machine:
                                % ", ".join(files.ready_made()))
         if not isinstance(name, (str, os.PathLike)):
             raise MachineError("load needs the name of a saved machine, for example load(Models.SANKOFA_8).")
-        if isinstance(name, Kinds) or str(name) in KINDS:
+        kind_given, name = isinstance(name, Kinds), str(os.fspath(name)) if not isinstance(name, Kinds) else str(name)
+        if kind_given or name in KINDS:
             raise MachineError('"%s" is a kind of machine, not a saved one. Make it with Machine("%s") and train it, '
                                'or load a model from Models.' % (name, name))
         data = files.read_machine(name)
@@ -858,18 +955,28 @@ class Machine:
         if kind in ("average", "joined"):
             settings.update(numbers_per_card=len(data["clue"][0]), step=data.get("step"),
                             cards_per_letter=1 if data["answer"] is None else 2)
-        elif kind != "counting":
+            if "seed" in data:
+                settings.update(seed=data["seed"])
+        elif kind == "counting":
+            if "seed" in data:
+                settings.update(seed=data["seed"])
+        else:
             settings.update(numbers_per_card=data["size"], heads=data["heads"], blocks=data["blocks"],
                             step=data["step"], seed=data["seed"])
         loaded = cls(kind, **settings)
         loaded.brain.restore(data)
+        loaded._chosen = {}                          # nobody chose these: they came from the file
         if into is None:
             return loaded
         for what, mine in into._chosen.items():
+            if what == "seed" and "seed" not in data:
+                continue                             # an older file does not say
             theirs = getattr(loaded, what)
             if mine != theirs:
                 raise MachineError('You made a machine with %s %s, but "%s" has %s %s. Make it with Machine() '
                                    'and load again.' % (what, mine, name, what, theirs))     # nothing has changed yet
+        if into._given_letters and into.letters and into.letters != loaded.letters and not into.brain.trained():
+            raise MachineError('You chose your own letters, and "%s" has others. Make it with Machine() and load again.' % name)
         chosen = into._chosen
         into.__dict__.update(loaded.__dict__)        # this machine now holds everything that was saved
         into._chosen, into.brain.m = chosen, into
@@ -902,6 +1009,9 @@ class Blame:
             ```
         """
         self.letters, self.cards, self.answers, self.count = letters, cards, answers, count
+
+    def __repr__(self) -> str:
+        return "<blame for %d letters, from %d questions. Ask .of(letter)>" % (len(self.letters), self.count)
 
     def of(self, letter: str) -> List[float]:
         """The average blame of the numbers on one letter's clue card.
