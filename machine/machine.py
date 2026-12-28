@@ -5,6 +5,7 @@ from .shapes import BrainKind, Grid
 import math, random
 from pathlib import Path
 import functools
+import os
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from .kind_names import Kinds
@@ -12,7 +13,7 @@ from . import files
 from .blame import how_wrong
 from .cards import COURSE_LETTERS
 from .errors import MachineError
-from .kinds import load_kind
+from .kinds import KINDS, load_kind
 from .shares import turn_into_shares, biggest
 from .text import read_text, generate_questions, check_text, split_letters
 
@@ -102,6 +103,9 @@ class Machine:
                         ("numbers_per_card", numbers_per_card), ("cards_per_letter", cards_per_letter),
                         ("heads", heads), ("blocks", blocks), ("step", step), ("seed", seed)) if value is not None}
         kind = str(kind or Kinds.AVERAGE)    # Kinds.JOINED and "joined" are the same
+        if kind in files.ready_made() and kind not in KINDS:
+            raise MachineError('"%s" is a saved machine, not a kind. Use machine = Machine() and then '
+                               'machine.load("%s").' % (kind, kind))
         Brain = load_kind(kind)
         self.kind = kind
         self.letters = split_letters(letters or "") if isinstance(letters or "", str) else list(letters)
@@ -848,7 +852,15 @@ class Machine:
         if name is None:
             raise MachineError("Load which one? For example load(Models.SANKOFA_8). Ready-made ones: %s"
                                % ", ".join(files.ready_made()))
-        data = files.read_machine(name)
+        if not isinstance(name, (str, os.PathLike)):
+            raise MachineError("load needs the name of a saved machine, for example load(Models.SANKOFA_8).")
+        try:
+            data = files.read_machine(name)
+        except MachineError:
+            if str(name) not in KINDS:
+                raise
+            raise MachineError('"%s" is a kind of machine, not a saved one. Make it with Machine("%s"), '
+                               'then train it.' % (name, name)) from None
         kind = files.kind_of(data)
         settings = {"lookback": data["context"], "letters": data["alphabet"]}
         if kind in ("average", "joined"):
@@ -865,7 +877,7 @@ class Machine:
             theirs = getattr(loaded, what)
             if mine != theirs:
                 raise MachineError('You made a machine with %s %s, but "%s" has %s %s. Make it with Machine() '
-                                   'and load again.' % (what, mine, name, what, theirs))
+                                   'and load again.' % (what, mine, name, what, theirs))     # nothing has changed yet
         chosen = into._chosen
         into.__dict__.update(loaded.__dict__)        # this machine now holds everything that was saved
         into._chosen, into.brain.m = chosen, into
