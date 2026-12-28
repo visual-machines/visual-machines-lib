@@ -464,21 +464,21 @@ class Machine:
             temperature = None                  # so cold that it always takes the likeliest letter
         self.check_clue(start)
         r = random.Random(seed)             # writing has its own random numbers, so training is not disturbed
-        text = start
+        symbols = list(split_letters(start))     # kept one by one: two halves of a flag must not join up
         for _ in range(length):
             try:
                 if not temperature:
-                    text += self.brain.guess(text)
+                    symbols.append(self.brain.guess(symbols))
                 else:
-                    scaled = [s / temperature for s in self.brain.scores(text)]
+                    scaled = [s / temperature for s in self.brain.scores(symbols)]
                     top = max(scaled)
                     if not -700 < top < 700:        # too big to raise e to: moving them all alike keeps the shares
                         scaled = [s - top for s in scaled]
                     weights = turn_into_shares(scaled)
-                    text += self.letters[r.choices(range(len(self.letters)), weights=weights)[0]]
+                    symbols.append(self.letters[r.choices(range(len(self.letters)), weights=weights)[0]])
             except MachineError:
                 break                       # a counting machine reached a clue it never saw
-        return text
+        return "".join(symbols)
 
     # --- checking ---
     def _check_questions(self, questions: Questions) -> None:

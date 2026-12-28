@@ -106,7 +106,7 @@ class Brain:
         """
         clue = "".join(split_letters(clue)[-self.m.lookback:])
         if clue not in self.table:
-            raise MachineError("I have never seen this clue: %r. A counting machine only knows what it read." % clue)
+            raise MachineError("I have never seen this clue: %r. A counting machine only knows what it read." % "".join(split_letters(clue)))
         return self.table[clue]
 
     def scores(self, clue: str) -> Vector:

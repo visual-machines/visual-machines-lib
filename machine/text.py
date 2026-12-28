@@ -45,6 +45,8 @@ def split_letters(text: str) -> List[str]:
         split_letters("hi 👩🏾‍💻🇬🇭")        # → ['h', 'i', ' ', '👩🏾‍💻', '🇬🇭']
         ```
     """
+    if isinstance(text, list):              # already cut: write hands over its letters one by one
+        return text
     if text.isascii():
         return list(text)
     out, joining = [], False

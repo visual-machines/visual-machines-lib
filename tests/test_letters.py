@@ -62,3 +62,12 @@ class Letters(unittest.TestCase):
     def test_unknown_letter_says_what_to_do(self):
         with self.assertRaisesRegex(MachineError, "Train on text that has it"):
             self.train("average", TEXTS["emoji"]).guess("z")
+
+
+class HalfFlags(unittest.TestCase):
+    def test_two_halves_written_in_a_row_stay_two_letters(self):
+        for kind in ("counting", "average", "joined", "attention", "transformer"):
+            m = Machine(kind, letters=["a", "\U0001F1EC", "\U0001F1ED", " "])
+            if kind == "counting":
+                m.train("a\U0001F1EC a\U0001F1ED a\U0001F1EC ")
+            self.assertTrue(m.write("a", 40, temperature=5))
