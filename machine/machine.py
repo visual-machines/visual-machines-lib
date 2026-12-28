@@ -281,6 +281,24 @@ class Machine:
         if self.kind not in ("average", "joined"):
             raise MachineError("%s works on the average and joined machines, not on the %s machine." % (what, self.kind))
 
+    def answer_card(self, letter: str) -> List[float]:
+        """The card a letter uses when it could be the answer. With one card per letter, it is the same card.
+
+        Args:
+            letter: one letter
+
+        Returns:
+            the card, a list of numbers
+
+        Example:
+            ```python
+            len(Machine.load(Models.SANKOFA_8).answer_card("c"))    # → 32
+            ```
+        """
+        self.cards_only("answer_card")
+        self.check_clue(letter, guessing=False)
+        return self.brain.answers[self.letters.index(letter)]
+
     def pick_up_cards(self, clue: str) -> List[List[float]]:
         """The first step of a guess: one card for each letter of the clue.
 
@@ -1073,3 +1091,20 @@ class Blame:
             ```
         """
         return [g / self.count for g in self.cards[self.letters.index(letter)]]
+
+    def of_answer(self, letter: str) -> List[float]:
+        """The average blame of the numbers on one letter's answer card. With one card per letter, it equals of(letter).
+
+        Args:
+            letter: one letter
+
+        Returns:
+            one blame for each number on the card
+
+        Example:
+            ```python
+            machine = Machine(Kinds.AVERAGE, cards_per_letter=2, letters=COURSE_LETTERS)
+            [round(x, 3) for x in machine.find_blame("the ", "c").of_answer("c")]    # → [-0.264, 0.481]
+            ```
+        """
+        return [g / self.count for g in self.answers[self.letters.index(letter)]]

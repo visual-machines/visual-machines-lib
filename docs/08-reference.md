@@ -33,6 +33,20 @@ generate_questions(text: str) -> List[Tuple[str, str]]
     Returns:
         a list of (clue, answer) pairs
 
+## `answer_card`
+
+```
+answer_card(letter: str) -> List[float]
+```
+
+    The card a letter uses when it could be the answer. With one card per letter, it is the same card.
+
+    Args:
+        letter: one letter
+
+    Returns:
+        the card, a list of numbers
+
 ## `pick_up_cards`
 
 ```
@@ -226,6 +240,21 @@ find_blame(clue: str, answer: str) -> Blame
 
     Returns:
         a Blame: the blame of every number on every card
+
+## `Blame.of_answer`
+
+```
+of_answer(letter: str) -> List[float]
+```
+
+    The average blame of the numbers on one letter's answer card. With one card per letter, it equals of(letter).
+    A Blame is what `find_blame` and `add_up_blame` give back.
+
+    Args:
+        letter: one letter
+
+    Returns:
+        one blame for each number on the card
 
 ## `add_up_blame`
 

@@ -24,3 +24,17 @@ class Blame(unittest.TestCase):
                 t.v[row][0] += 1e-6
                 self.assertAlmostEqual((m.brain.add_blame(ids, answers) - before) / 1e-6, said, delta=1e-3)
                 t.v[row][0] -= 1e-6
+
+class AnswerCards(unittest.TestCase):
+    def test_answer_card_and_its_blame(self):
+        for cards_per_letter in (1, 2):
+            m = quiet("average", cards_per_letter=cards_per_letter)
+            said = m.find_blame("the ", "c").of_answer("c")[0]
+            before = m.how_wrong("the ", "c")
+            m.answer_card("c")[0] += 1e-6          # the real card, not a copy
+            self.assertAlmostEqual((m.how_wrong("the ", "c") - before) / 1e-6, said, delta=1e-4)
+
+    def test_pick_up_cards_gives_the_real_card(self):
+        m = quiet("average")
+        m.pick_up_cards("t")[0][0] = 7.0
+        self.assertEqual(m.pick_up_cards("t")[0][0], 7.0)
