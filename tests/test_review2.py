@@ -1,9 +1,15 @@
 # What the second review found, and tests for fixes that had none.
-import json, unittest
+import json, os, tempfile, unittest
 from machine import Machine, Kinds, Models, MachineError, load, read_text
 
 
 class SecondReview(unittest.TestCase):
+    def setUp(self):                      # the files these tests save go in a folder of their own
+        folder, here = tempfile.TemporaryDirectory(), os.getcwd()
+        os.chdir(folder.name)
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(os.chdir, here)
+
     def says(self, words, call):
         with self.assertRaisesRegex(MachineError, words):
             call()
