@@ -60,12 +60,14 @@ machine.find_blame("the ", "c").show()   # which numbers to change so that 'c' i
 You can also move one number and watch what happens (`try_change`), or follow the worksheets by hand
 (`load(Models.WORKSHEET_ONE_CARD)`).
 
-## Three kinds
+## Five kinds
 
 | Kind | How it guesses |
 |---|---|
 | `Kinds.COUNTING` | counts what came next |
 | `Kinds.AVERAGE` | gives each piece a row of numbers and averages the last few (the default) |
 | `Kinds.JOINED` | puts those rows side by side, so the order counts |
+| `Kinds.ATTENTION` | each piece chooses how much to take from itself and the pieces before it |
+| `Kinds.TRANSFORMER` | does attention and then a small thinking step, 2 times unless you change it |
 
 Hover on any call in your editor to read what it does. Python 3.9 or newer, no other libraries. MIT licence.

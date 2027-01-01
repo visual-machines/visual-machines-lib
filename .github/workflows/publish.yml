@@ -16,18 +16,22 @@ jobs:
           python-version: "3.12"
       - name: Test the whole library
         run: python -m unittest discover -s tests
-      - name: Make the three-kinds package
+      - name: Make the package
         run: |
           python tools/make_public_package.py "$RUNNER_TEMP/public"
           pip install build
           python -m build "$RUNNER_TEMP/public" --outdir dist
-      - name: Check that nothing private got in
+      - name: Check that the whole library is in it, and nothing else
         run: python tools/check_package.py dist
       - name: Try it as a reader would
         run: |
           pip install dist/*.whl
           cd "$RUNNER_TEMP"
           python -c "from machine import *; assert load(Models.SANKOFA_8).guess('the ') == 'c'"
+          python -c "from machine import *; assert load(Models.SANKOFA_TRANSFORMER).write('the ', 16) == 'the old dog and the '"
+          python -c "from machine import *; assert load(Models.SANKOFA_ANSWERS).guess('ann cola tom curry sam salad . ann ?') == 'cola'"
+          python -c "from machine import *; m = Machine(Kinds.ATTENTION); m.train('the cat sat on the mat. ' * 4, changes=2); m.save('a.json'); assert load('a.json').guess('the ') == m.guess('the '); assert m.look('the ')['shares']"
+          python -c "from machine import *; m = Machine(Kinds.TRANSFORMER); m.train('the cat sat on the mat. ' * 4, changes=2); m.save('t.json'); assert load('t.json').guess('the ') == m.guess('the ')"
       - uses: actions/upload-artifact@v4
         with:
           name: dist
